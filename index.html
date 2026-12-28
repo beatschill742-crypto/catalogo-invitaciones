@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>INVIPREMIUM | Catálogo y Configurador de Invitaciones Web & Accesos QR</title>
-    <meta name="description" content="Invitaciones web interactivas desde $430 MXN. Arma tu evento a la medida con diseño profesional, pases QR únicos y control de acceso en puerta. Sin pagos en línea.">
+    <title>INVIPREMIUM | Crea y Previsualiza tu Invitación Web en Vivo</title>
+    <meta name="description" content="Diseña y previsualiza tu invitación web interactiva en segundos desde $430 MXN. Pases QR únicos, escáner anti-colados y control total. Sin pagos en línea.">
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Great+Vibes&family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,400&display=swap" rel="stylesheet">
 
-    <!-- SDK de Firebase (conectado a tu proyecto catalogo-invitaciones) -->
+    <!-- Firebase (conectado a tu proyecto catalogo-invitaciones) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -28,62 +28,135 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
-        const authReady = signInAnonymously(auth).catch((err) => console.warn("Auth anónima:", err));
+        const authReady = signInAnonymously(auth).catch((e) => console.warn("Auth:", e));
 
         window.WHATSAPP_NUMBER = "525573555753";
 
-        window.buildWhatsAppUrl = (data) => {
-            const seccionesTexto = data.secciones.length ? data.secciones.join(', ') : 'Estándar';
-            const extrasTexto = data.extrasTech.length ? data.extrasTech.join(', ') : 'Ninguno (solo paquete base)';
-            const musicaTexto = data.musica === 'Sí'
-                ? (data.cancion ? `Sí (${data.cancion})` : 'Sí (por elegir canción)')
-                : 'No / Silenciosa';
+        const esc = (str) => String(str || '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+        // Genera el archivo HTML limpio (sin marca de agua) listo para publicar en GitHub
+        window.generarHtmlCliente = (d) => {
+            const themes = {
+                obsidiana: { bg: '#08080b', card: 'rgba(255,255,255,0.04)', text: '#f4f4f5', muted: '#a1a1aa', accent: '#d4af37', btnText: '#09090b', stars: false, fontTitle: 'Playfair Display' },
+                constelaciones: { bg: '#050816', card: 'rgba(99,102,241,0.09)', text: '#eef2ff', muted: '#a5b4fc', accent: '#e5c774', btnText: '#050816', stars: true, fontTitle: 'Cinzel' },
+                princesas: { bg: '#261024', card: 'rgba(244,114,182,0.10)', text: '#fdf2f8', muted: '#f9a8d4', accent: '#f3d082', btnText: '#261024', stars: true, fontTitle: 'Great Vibes' },
+                rosegold: { bg: '#fff5f7', card: '#ffffff', text: '#27272a', muted: '#71717a', accent: '#b76e79', btnText: '#ffffff', stars: false, fontTitle: 'Great Vibes' },
+                jardin: { bg: '#071b14', card: 'rgba(16,185,129,0.08)', text: '#ecfdf5', muted: '#a7f3d0', accent: '#d4af37', btnText: '#071b14', stars: false, fontTitle: 'Playfair Display' },
+                perlado: { bg: '#faf7f2', card: '#ffffff', text: '#1c1917', muted: '#78716c', accent: '#b5872a', btnText: '#ffffff', stars: false, fontTitle: 'Cinzel' },
+                corp: { bg: '#0b1120', card: 'rgba(56,189,248,0.07)', text: '#f8fafc', muted: '#94a3b8', accent: '#38bdf8', btnText: '#0b1120', stars: false, fontTitle: 'Cinzel' },
+                personalizada: { bg: '#0b0b10', card: 'rgba(212,175,55,0.08)', text: '#f4f4f5', muted: '#a1a1aa', accent: '#ebd07f', btnText: '#0b0b10', stars: false, fontTitle: 'Playfair Display' }
+            };
+            const t = themes[d.temaId] || themes.obsidiana;
+            const titulo = esc(d.festejado || (d.tipo === 'XV Años' ? 'Valeria' : 'Nuestro Evento'));
+            const fecha = esc(d.fecha || 'Próximamente 2027');
+            const lugar = esc(d.ciudad || 'Sede por confirmar');
+            const tipo = esc(d.tipo);
+            const slug = (d.festejado || d.nombre || 'evento').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            const seccionesHtml = (d.secciones || []).map((s) =>
+                `<div style="padding:18px;border-radius:16px;background:${t.card};border:1px solid ${t.accent}33;margin-bottom:14px;text-align:center;">
+                    <p style="font-size:10px;letter-spacing:0.25em;text-transform:uppercase;color:${t.accent};font-weight:700;margin:0 0 6px;">${esc(s)}</p>
+                    <p style="font-size:13px;color:${t.muted};margin:0;">Información personalizada lista para editar con los datos definitivos de ${titulo}.</p>
+                </div>`
+            ).join('\n');
+
+            const hasQr = (d.extrasIds || []).includes('qr_pases') || d.planId === 'empresarial';
+            const qrBlock = hasQr ? `
+                <div style="margin-top:24px;padding:24px;border-radius:20px;background:${t.card};border:1px solid ${t.accent}55;text-align:center;">
+                    <p style="font-size:10px;letter-spacing:0.28em;text-transform:uppercase;color:${t.accent};font-weight:700;margin:0 0 8px;">Pase de Acceso QR</p>
+                    <p style="font-size:18px;font-weight:700;margin:0 0 12px;">Invitado Especial · Mesa Asignada</p>
+                    <div style="background:#fff;padding:12px;border-radius:14px;display:inline-block;">
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent('INVIPREMIUM-' + slug)}" alt="QR" width="150" height="150" style="display:block;">
+                    </div>
+                    <p style="font-size:11px;color:${t.muted};margin:10px 0 0;">Presenta este código en recepción para acceso inmediato.</p>
+                </div>` : '';
+
+            const starsCss = t.stars ? `background-image: radial-gradient(2px 2px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 75% 20%, ${t.accent}, transparent), radial-gradient(2px 2px at 45% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 85% 65%, #fff, transparent), radial-gradient(1.5px 1.5px at 15% 80%, ${t.accent}, transparent); background-size: 260px 260px;` : '';
+
+            return `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${tipo} · ${titulo} | INVIPREMIUM</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Great+Vibes&family=Montserrat:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Montserrat',sans-serif;background-color:${t.bg};${starsCss}color:${t.text};min-height:100vh;display:flex;justify-content:center;padding:28px 16px;}
+  .wrap{width:100%;max-width:460px;}
+  .hero{text-align:center;padding:42px 24px;border-radius:26px;background:${t.card};border:1px solid ${t.accent}44;margin-bottom:20px;}
+  .tag{font-size:11px;letter-spacing:0.35em;text-transform:uppercase;color:${t.accent};font-weight:700;margin:0 0 12px;}
+  h1{font-family:'${t.fontTitle}',serif;font-size:${t.fontTitle === 'Great Vibes' ? '52px' : '38px'};line-height:1.12;margin:0 0 14px;color:${t.text};font-weight:700;}
+  .meta{font-size:14px;color:${t.muted};margin:6px 0;}
+  .btn{display:inline-block;margin-top:20px;background:${t.accent};color:${t.btnText};text-decoration:none;font-size:12px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;padding:15px 28px;border-radius:999px;}
+  footer{text-align:center;font-size:10px;letter-spacing:0.25em;text-transform:uppercase;color:${t.muted};opacity:0.6;margin-top:28px;}
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <p class="tag">${tipo}</p>
+      <h1>${titulo}</h1>
+      <p class="meta">📅 ${fecha}</p>
+      <p class="meta">📍 ${lugar}</p>
+      <a class="btn" href="https://wa.me/${esc(d.whatsapp || window.WHATSAPP_NUMBER).replace(/\D/g, '')}?text=${encodeURIComponent('¡Confirmo mi asistencia a ' + (d.festejado || d.tipo) + '!')}" target="_blank">Confirmar Asistencia</a>
+    </section>
+    ${seccionesHtml}
+    ${qrBlock}
+    <footer>Creado con INVIPREMIUM</footer>
+  </main>
+</body>
+</html>`;
+        };
+
+        window.buildWhatsAppUrl = (data) => {
+            const extrasTexto = data.extrasTech.length ? data.extrasTech.join(', ') : 'Solo paquete base';
             const precioTexto = data.planId === 'empresarial'
                 ? `Desde $${data.totalEstimado.toLocaleString('es-MX')} MXN`
-                : `$${data.totalEstimado.toLocaleString('es-MX')} MXN${data.descuentoCombo > 0 ? ' (Incluye ahorro Combo VIP -$170)' : ''}`;
+                : `$${data.totalEstimado.toLocaleString('es-MX')} MXN${data.descuentoCombo > 0 ? ' (Ahorro Combo VIP -$170)' : ''}`;
 
             const lines = [
-                `Hola INVIPREMIUM, acabo de configurar mi evento en su catálogo:`,
+                `Hola INVIPREMIUM, acabo de crear mi invitación en su Creador en Vivo:`,
                 ``,
-                `*RESUMEN DE INVERSIÓN*`,
-                `• Plan base: ${data.planNombre}`,
+                `*RESUMEN*`,
+                `• Plan: ${data.planNombre}`,
                 `• Total estimado: ${precioTexto}`,
                 ``,
-                `*1. DATOS DEL EVENTO*`,
+                `*MI EVENTO*`,
                 `• Tipo: ${data.tipo}`,
-                data.festejado ? `• Festejados / Empresa: ${data.festejado}` : null,
+                `• Título en portada: ${data.festejado || 'Por definir'}`,
                 `• Fecha: ${data.fecha || 'Por definir'}`,
-                `• Invitados aprox.: ${data.invitados || 'Por definir'}`,
-                data.ciudad ? `• Ciudad / Sede: ${data.ciudad}` : null,
+                `• Lugar / Ciudad: ${data.ciudad || 'Por definir'}`,
+                `• Invitados aprox.: ${data.invitados}`,
                 ``,
-                `*2. DISEÑO Y AMBIENTE*`,
-                `• Paleta: ${data.paleta}`,
-                `• Estilo visual: ${data.estilo}`,
-                `• Música: ${musicaTexto}`,
-                ``,
-                `*3. SECCIONES INCLUIDAS*`,
-                `• ${seccionesTexto}`,
-                ``,
-                `*4. EXTRAS DE TECNOLOGÍA*`,
-                `• ${extrasTexto}`,
-                data.detalles ? `\n*NOTAS EXTRA:* ${data.detalles}` : null,
+                `*DISEÑO ELEGIDO*`,
+                `• Universo visual: ${data.temaNombre}`,
+                data.ideaCustom ? `• Idea personalizada: ${data.ideaCustom}` : null,
+                `• Música: ${data.musica === 'Sí' ? (data.cancion || 'Sí, por elegir') : 'No'}`,
+                `• Secciones: ${data.secciones.join(', ')}`,
+                `• Extras Tech: ${extrasTexto}`,
+                data.detalles ? `• Notas extra: ${data.detalles}` : null,
                 ``,
                 `*CONTACTO:* ${data.nombre} (${data.whatsapp})`
-            ].filter((l) => l !== null).join('\n');
+            ].filter(Boolean).join('\n');
 
             return `https://wa.me/${window.WHATSAPP_NUMBER}?text=${encodeURIComponent(lines)}`;
         };
 
         window.enviarCotizacion = async (data) => {
             const waUrl = window.buildWhatsAppUrl(data);
-            let savedInDb = false;
+            const generatedHtml = window.generarHtmlCliente(data);
+            const slug = (data.festejado || data.nombre || 'evento')
+                .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
             try {
                 await authReady;
                 await addDoc(collection(db, 'cotizaciones'), {
                     nombre: data.nombre,
                     whatsapp: data.whatsapp,
+                    slugSugerido: slug,
                     planId: data.planId,
                     planNombre: data.planNombre,
                     totalEstimado: data.totalEstimado,
@@ -93,646 +166,439 @@
                     fecha: data.fecha,
                     invitados: data.invitados,
                     ciudad: data.ciudad,
-                    paleta: data.paleta,
-                    estiloVisual: data.estilo,
+                    temaId: data.temaId,
+                    temaNombre: data.temaNombre,
+                    ideaCustom: data.ideaCustom,
                     musica: data.musica,
                     cancion: data.cancion,
                     secciones: data.secciones,
+                    extrasIds: data.extrasIds,
                     extrasTech: data.extrasTech,
                     detalles: data.detalles,
-                    origen: 'configurador-invipremium-v2',
+                    generatedHtml: generatedHtml,
+                    origen: 'creador-en-vivo-v3',
                     estado: 'nueva',
                     createdAt: serverTimestamp()
                 });
-                savedInDb = true;
             } catch (error) {
                 console.error("Error guardando en Firestore:", error);
             }
 
-            window.dispatchEvent(new CustomEvent('cotizacion-enviada', {
-                detail: { waUrl, savedInDb }
-            }));
+            window.dispatchEvent(new CustomEvent('cotizacion-enviada', { detail: { waUrl } }));
         };
     </script>
 
     <style>
-        body {
-            font-family: 'Montserrat', sans-serif;
-            background-color: #070709;
-            color: #f4f4f5;
-        }
+        body { font-family: 'Montserrat', sans-serif; background-color: #070709; color: #f4f4f5; }
         .font-serif-elegant { font-family: 'Cinzel', serif; }
         .font-cursive { font-family: 'Great Vibes', cursive; }
         .font-classic { font-family: 'Playfair Display', serif; }
 
         .gold-text {
             background: linear-gradient(135deg, #b88a2e 0%, #f1d98e 50%, #c4973b 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         }
         .gold-btn {
             background: linear-gradient(135deg, #c69a3b 0%, #ebd07f 50%, #b5872a 100%);
             color: #09090b;
         }
-        .gold-btn:hover {
-            filter: brightness(1.08);
-            transform: translateY(-1px);
-        }
+        .gold-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
         .obsidian-glow {
             background:
-                radial-gradient(circle at 15% 18%, rgba(212, 175, 55, 0.13), transparent 38%),
-                radial-gradient(circle at 85% 78%, rgba(212, 175, 55, 0.08), transparent 38%),
+                radial-gradient(circle at 15% 15%, rgba(212, 175, 55, 0.14), transparent 38%),
+                radial-gradient(circle at 85% 80%, rgba(212, 175, 55, 0.08), transparent 38%),
                 #070709;
         }
-
         .glass-card {
             background: rgba(255, 255, 255, 0.025);
             border: 1px solid rgba(212, 175, 55, 0.18);
             backdrop-filter: blur(14px);
         }
 
+        /* Celular del Creador en Vivo */
         .phone-frame {
             border: 9px solid #18181b;
             border-radius: 2.75rem;
             overflow: hidden;
-            box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(212, 175, 55, 0.28);
+            box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(212, 175, 55, 0.3);
             position: relative;
         }
         .phone-notch {
-            position: absolute;
-            top: 8px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 96px;
-            height: 22px;
-            background: #09090b;
-            border-radius: 9999px;
-            z-index: 50;
+            position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+            width: 90px; height: 20px; background: #09090b; border-radius: 9999px; z-index: 40;
+        }
+
+        /* Estrellas animadas para Constelaciones y Princesas */
+        .starfield {
+            background-image:
+                radial-gradient(2px 2px at 18% 22%, rgba(255,255,255,0.9), transparent),
+                radial-gradient(1.5px 1.5px at 78% 16%, rgba(235,208,127,0.9), transparent),
+                radial-gradient(2px 2px at 42% 62%, rgba(255,255,255,0.8), transparent),
+                radial-gradient(1.5px 1.5px at 84% 72%, rgba(255,255,255,0.85), transparent),
+                radial-gradient(1.5px 1.5px at 22% 84%, rgba(235,208,127,0.8), transparent),
+                radial-gradient(1px 1px at 62% 38%, rgba(255,255,255,0.7), transparent);
+            background-size: 180px 180px;
+            animation: twinkle 6s ease-in-out infinite alternate;
+        }
+        @keyframes twinkle { from { opacity: 0.75; } to { opacity: 1; } }
+
+        .watermark-overlay {
+            pointer-events: none;
+            user-select: none;
+            background-image: repeating-linear-gradient(
+                -28deg,
+                transparent,
+                transparent 60px,
+                rgba(255, 255, 255, 0.03) 60px,
+                rgba(255, 255, 255, 0.03) 62px
+            );
         }
 
         .qr-svg {
-            width: 122px;
-            height: 122px;
-            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="%23ffffff"/><rect x="8" y="8" width="24" height="24" fill="%2309090b"/><rect x="13" y="13" width="14" height="14" fill="%23ffffff"/><rect x="17" y="17" width="6" height="6" fill="%2309090b"/><rect x="68" y="8" width="24" height="24" fill="%2309090b"/><rect x="73" y="13" width="14" height="14" fill="%23ffffff"/><rect x="77" y="17" width="6" height="6" fill="%2309090b"/><rect x="8" y="68" width="24" height="24" fill="%2309090b"/><rect x="13" y="73" width="14" height="14" fill="%23ffffff"/><rect x="17" y="77" width="6" height="6" fill="%23090b"/><rect x="40" y="10" width="8" height="8" fill="%2309090b"/><rect x="52" y="16" width="8" height="8" fill="%2309090b"/><rect x="40" y="26" width="12" height="8" fill="%2309090b"/><rect x="10" y="42" width="14" height="8" fill="%2309090b"/><rect x="30" y="42" width="8" height="16" fill="%2309090b"/><rect x="44" y="40" width="16" height="16" fill="%2309090b"/><rect x="66" y="42" width="10" height="8" fill="%2309090b"/><rect x="82" y="42" width="10" height="16" fill="%2309090b"/><rect x="14" y="54" width="10" height="8" fill="%2309090b"/><rect x="42" y="64" width="8" height="12" fill="%2309090b"/><rect x="56" y="64" width="14" height="8" fill="%2309090b"/><rect x="74" y="66" width="16" height="10" fill="%2309090b"/><rect x="42" y="82" width="16" height="10" fill="%2309090b"/><rect x="66" y="80" width="10" height="12" fill="%2309090b"/><rect x="82" y="82" width="10" height="10" fill="%2309090b"/></svg>');
-            background-size: cover;
-            border-radius: 0.75rem;
+            width: 112px; height: 112px;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="%23ffffff"/><rect x="8" y="8" width="24" height="24" fill="%2309090b"/><rect x="13" y="13" width="14" height="14" fill="%23ffffff"/><rect x="17" y="17" width="6" height="6" fill="%23090b"/><rect x="68" y="8" width="24" height="24" fill="%2309090b"/><rect x="73" y="13" width="14" height="14" fill="%23ffffff"/><rect x="77" y="17" width="6" height="6" fill="%2309090b"/><rect x="8" y="68" width="24" height="24" fill="%2309090b"/><rect x="13" y="73" width="14" height="14" fill="%23ffffff"/><rect x="17" y="77" width="6" height="6" fill="%2309090b"/><rect x="40" y="12" width="10" height="10" fill="%2309090b"/><rect x="52" y="24" width="10" height="10" fill="%2309090b"/><rect x="12" y="42" width="14" height="10" fill="%2309090b"/><rect x="42" y="42" width="16" height="16" fill="%2309090b"/><rect x="68" y="42" width="12" height="10" fill="%2309090b"/><rect x="42" y="68" width="12" height="12" fill="%2309090b"/><rect x="64" y="68" width="20" height="12" fill="%2309090b"/><rect x="44" y="84" width="18" height="8" fill="%2309090b"/></svg>');
+            background-size: cover; border-radius: 0.65rem;
         }
-
-        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+        .fade-in { animation: fadeIn 0.28s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     </style>
 </head>
 
-<body x-data="invipremiumApp()">
+<body x-data="creadorApp()">
 
-    <!-- Navegación -->
+    <!-- Nav -->
     <nav class="fixed w-full z-50 bg-[#070709]/85 backdrop-blur-md border-b border-white/10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16 items-center">
-                <a href="#" class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full border border-[#d4af37]/60 bg-[#101014] flex items-center justify-center">
-                        <span class="font-serif-elegant font-bold text-sm gold-text tracking-tighter">IP</span>
-                    </div>
-                    <span class="font-serif-elegant font-semibold text-base sm:text-lg tracking-[0.22em] text-white">INVI<span class="gold-text">PREMIUM</span></span>
-                </a>
-
-                <div class="hidden md:flex items-center space-x-8">
-                    <a href="#simulador" class="text-xs uppercase tracking-widest text-zinc-400 hover:text-[#ebd07f] transition">Simulador QR</a>
-                    <a href="#paquetes" class="text-xs uppercase tracking-widest text-zinc-400 hover:text-[#ebd07f] transition">Paquetes</a>
-                    <a href="#configurador" class="gold-btn text-xs font-bold uppercase tracking-widest px-5 py-2.5 rounded-full transition">Armar mi Invitación</a>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center">
+            <a href="#" class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full border border-[#d4af37]/60 bg-[#101014] flex items-center justify-center">
+                    <span class="font-serif-elegant font-bold text-sm gold-text tracking-tighter">IP</span>
                 </div>
+                <span class="font-serif-elegant font-semibold text-base sm:text-lg tracking-[0.22em] text-white">INVI<span class="gold-text">PREMIUM</span></span>
+            </a>
 
-                <button @click="mobileMenu = !mobileMenu" class="md:hidden text-zinc-300 hover:text-[#ebd07f] p-2" aria-label="Menú">
-                    <svg x-show="!mobileMenu" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                    <svg x-show="mobileMenu" style="display:none;" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
+            <div class="hidden md:flex items-center space-x-8">
+                <a href="#creador" class="text-xs uppercase tracking-widest text-[#ebd07f] font-semibold">Creador en Vivo</a>
+                <a href="#paquetes" class="text-xs uppercase tracking-widest text-zinc-400 hover:text-[#ebd07f] transition">Paquetes</a>
+                <a href="#creador" class="gold-btn text-xs font-bold uppercase tracking-widest px-5 py-2.5 rounded-full transition">Crear mi Invitación</a>
             </div>
-        </div>
-
-        <div x-show="mobileMenu" style="display:none;" class="md:hidden bg-[#0c0c10] border-b border-white/10 px-6 py-5 space-y-4">
-            <a @click="mobileMenu = false" href="#simulador" class="block text-sm text-zinc-300 hover:text-[#ebd07f]">Simulador QR en Vivo</a>
-            <a @click="mobileMenu = false" href="#paquetes" class="block text-sm text-zinc-300 hover:text-[#ebd07f]">Paquetes y Precios</a>
-            <a @click="mobileMenu = false" href="#configurador" class="block text-center gold-btn py-3 rounded-full text-xs font-bold uppercase tracking-widest">Armar mi Invitación</a>
         </div>
     </nav>
 
-    <!-- Hero -->
-    <section class="obsidian-glow min-h-[88vh] flex items-center pt-24 pb-16 border-b border-white/5">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-            <div class="grid lg:grid-cols-12 gap-12 items-center">
-                <div class="lg:col-span-7 text-center lg:text-left">
-                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 text-[#ebd07f] text-[11px] font-semibold tracking-[0.2em] uppercase mb-6">
-                        <span class="w-2 h-2 rounded-full bg-[#e5c774] animate-pulse"></span>
-                        Catálogo Oficial · Invitaciones Web desde $430 MXN
-                    </div>
-
-                    <h1 class="font-classic text-4xl sm:text-5xl lg:text-6xl text-white font-bold leading-[1.12] mb-6">
-                        No es solo una invitación.<br>
-                        <span class="gold-text italic">Es el sistema de tu evento.</span>
-                    </h1>
-
-                    <p class="text-zinc-400 text-base sm:text-lg font-light max-w-2xl mx-auto lg:mx-0 mb-8 leading-relaxed">
-                        Elige tu paquete base y agrega solo la tecnología que tu evento necesita: confirmación en tiempo real, pases con <strong class="text-zinc-200 font-medium">QR único</strong>, escáner anti-colados y álbum en mesas. Arma tu propuesta aquí <strong class="text-zinc-200 font-medium">sin pagos en línea</strong>.
-                    </p>
-
-                    <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-                        <a href="#paquetes" class="gold-btn px-8 py-4 rounded-full text-xs font-bold uppercase tracking-[0.18em] transition shadow-lg shadow-[#d4af37]/15 text-center">
-                            Ver Paquetes
-                        </a>
-                        <a href="#configurador" class="border border-white/20 hover:border-[#d4af37] text-white px-8 py-4 rounded-full text-xs font-bold uppercase tracking-[0.18em] transition text-center">
-                            Configurar y Cotizar
-                        </a>
-                    </div>
-
-                    <div class="mt-9 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-[11px] text-zinc-400">
-                        <span class="flex items-center gap-1.5"><span class="text-emerald-400">●</span> Sin pagos ni tarjetas en línea</span>
-                        <span class="flex items-center gap-1.5"><span class="text-[#ebd07f]">●</span> Precio transparente en vivo</span>
-                        <span class="flex items-center gap-1.5"><span class="text-[#ebd07f]">●</span> Sociales y Empresariales</span>
-                    </div>
-                </div>
-
-                <!-- Tarjeta Pase Hero -->
-                <div class="lg:col-span-5 flex justify-center">
-                    <div class="relative w-full max-w-sm">
-                        <div class="absolute -inset-4 bg-[#d4af37]/15 blur-3xl rounded-full"></div>
-                        <div class="relative glass-card rounded-3xl p-6 sm:p-7 border border-[#d4af37]/30 shadow-2xl">
-                            <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-5">
-                                <div>
-                                    <p class="text-[10px] uppercase tracking-[0.25em] text-[#ebd07f]">Tecnología Invipremium</p>
-                                    <p class="font-serif-elegant text-white text-base font-semibold mt-0.5">ACCESO QR INTELIGENTE</p>
-                                </div>
-                                <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold uppercase tracking-wider">Activo</span>
-                            </div>
-
-                            <div class="bg-black/55 rounded-2xl p-5 border border-white/5 text-center mb-5">
-                                <p class="text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-1">Invitado Confirmado</p>
-                                <p class="font-classic text-2xl text-white mb-2">Familia Mendoza</p>
-                                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d4af37]/15 border border-[#d4af37]/30 text-[#ebd07f] text-[10px] font-semibold tracking-wider mb-4">
-                                    <span>MESA 08</span>
-                                    <span>·</span>
-                                    <span>4 PASES</span>
-                                </div>
-                                <div class="bg-white p-2.5 rounded-2xl inline-block shadow-lg">
-                                    <div class="qr-svg"></div>
-                                </div>
-                                <p class="text-[10px] text-zinc-500 tracking-widest uppercase mt-3">Folio #IP-2027-048</p>
-                            </div>
-
-                            <a href="https://beatschill742-crypto.github.io/BODAS-DE-ORO/" target="_blank" class="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-white/5 hover:bg-[#d4af37]/15 border border-white/10 hover:border-[#d4af37]/40 text-xs font-semibold uppercase tracking-widest text-zinc-200 transition">
-                                <span>Ver Demo Web Real</span>
-                                <span>↗</span>
-                            </a>
-                        </div>
-                    </div>
-                </div>
+    <!-- Hero Directo al Creador -->
+    <section class="obsidian-glow pt-28 pb-14 border-b border-white/5 text-center">
+        <div class="max-w-4xl mx-auto px-4">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 text-[#ebd07f] text-[11px] font-semibold tracking-[0.2em] uppercase mb-5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                Creador Interactivo · Desde $430 MXN · Sin pagos en línea
+            </div>
+            <h1 class="font-classic text-4xl sm:text-5xl lg:text-6xl text-white font-bold leading-[1.12] mb-5">
+                Diseña y prueba tu invitación<br>
+                <span class="gold-text italic">antes de contratar.</span>
+            </h1>
+            <p class="text-zinc-400 text-sm sm:text-base max-w-2xl mx-auto mb-8 leading-relaxed">
+                Escribe los datos de tu evento, elige temática —como <strong class="text-zinc-200">Constelaciones, Princesas, Boda Obsidiana o Corporativo</strong>— y mira tu vista previa cobrar vida en el celular al instante. Cuando te encante, la mandas a producir por WhatsApp.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <a href="#creador" class="gold-btn px-8 py-4 rounded-full text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#d4af37]/20 transition">
+                    Crear mi Vista Previa Gratis ↓
+                </a>
+                <a href="#paquetes" class="border border-white/20 hover:border-[#d4af37] text-white px-8 py-4 rounded-full text-xs font-bold uppercase tracking-[0.18em] transition">
+                    Ver Paquetes ($430 · $680 · VIP)
+                </a>
             </div>
         </div>
     </section>
 
-    <!-- Simulador QR Interactivo -->
-    <section id="simulador" class="py-20 bg-[#0a0a0d] border-b border-white/5">
+    <!-- CREADOR EN VIVO (PREVIEW REAL EN CELULAR + CONFIGURADOR 4 PASOS) -->
+    <section id="creador" class="py-16 sm:py-20 bg-[#09090c] border-b border-white/5">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-2xl mx-auto mb-12">
-                <p class="text-[11px] uppercase tracking-[0.3em] text-[#ebd07f] font-semibold mb-3">Demo Interactiva</p>
-                <h2 class="font-classic text-3xl sm:text-4xl font-bold text-white mb-3">Prueba cómo luce y funciona el escáner QR</h2>
-                <p class="text-zinc-400 text-sm sm:text-base">Cambia de temática y simula la llegada de un invitado a la puerta para ver la validación en vivo.</p>
-            </div>
 
-            <div class="grid lg:grid-cols-12 gap-10 items-center">
-                <div class="lg:col-span-5 space-y-3">
-                    <button @click="setTab('boda')" :class="activeTab === 'boda' ? 'border-[#d4af37] bg-[#d4af37]/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'" class="w-full p-4 rounded-2xl border text-left transition">
-                        <div class="flex items-center justify-between">
-                            <h4 class="font-serif-elegant font-semibold text-white text-sm">Boda de Noche · Obsidiana</h4>
-                            <span class="text-[10px] uppercase tracking-widest text-[#ebd07f]">Social</span>
-                        </div>
-                        <p class="text-xs text-zinc-400 mt-1">Estética oscura editorial con pase por familia y mesa asignada.</p>
-                    </button>
+            <div class="grid lg:grid-cols-12 gap-10 items-start">
 
-                    <button @click="setTab('xv')" :class="activeTab === 'xv' ? 'border-[#e0bfb8] bg-[#e0bfb8]/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'" class="w-full p-4 rounded-2xl border text-left transition">
-                        <div class="flex items-center justify-between">
-                            <h4 class="font-serif-elegant font-semibold text-white text-sm">XV Años · Rose Gold</h4>
-                            <span class="text-[10px] uppercase tracking-widest text-pink-300">Social</span>
-                        </div>
-                        <p class="text-xs text-zinc-400 mt-1">Diseño moderno con zona lounge, música y galería.</p>
-                    </button>
-
-                    <button @click="setTab('corp')" :class="activeTab === 'corp' ? 'border-[#d4af37] bg-[#d4af37]/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'" class="w-full p-4 rounded-2xl border text-left transition">
-                        <div class="flex items-center justify-between">
-                            <h4 class="font-serif-elegant font-semibold text-white text-sm">Congreso / Corporativo 2027</h4>
-                            <span class="text-[10px] uppercase tracking-widest text-sky-400">Empresas</span>
-                        </div>
-                        <p class="text-xs text-zinc-400 mt-1">Gafete digital con empresa, cargo y check-in sin filas.</p>
-                    </button>
-
-                    <button @click="setTab('oro')" :class="activeTab === 'oro' ? 'border-[#d4af37] bg-[#d4af37]/10' : 'border-white/10 bg-white/[0.02] hover:border-white/25'" class="w-full p-4 rounded-2xl border text-left transition">
-                        <div class="flex items-center justify-between">
-                            <h4 class="font-serif-elegant font-semibold text-white text-sm">Aniversario / Gala Clásica</h4>
-                            <span class="text-[10px] uppercase tracking-widest text-[#ebd07f]">Social</span>
-                        </div>
-                        <p class="text-xs text-zinc-400 mt-1">Tonos perlados y oro fino para celebraciones formales.</p>
-                    </button>
-
-                    <div class="pt-3">
-                        <button @click="simularEscaneo()" class="w-full py-4 px-5 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-semibold text-xs uppercase tracking-[0.16em] transition">
-                            <span x-show="scanState === 'idle'">📷 Simular Escaneo en Puerta (1er acceso)</span>
-                            <span x-show="scanState === 'valid'" style="display:none;">🔁 Simular 2do Escaneo (Detectar duplicado)</span>
-                            <span x-show="scanState === 'used'" style="display:none;">↺ Reiniciar Escáner</span>
+                <!-- COLUMNA IZQUIERDA (EN MÓVIL SALE ARRIBA): CELULAR CON VISTA PREVIA VIVA -->
+                <div class="lg:col-span-5 flex flex-col items-center lg:sticky lg:top-24">
+                    <div class="flex items-center gap-2 mb-4">
+                        <button type="button" @click="previewMode = 'invitacion'; scanState = 'idle'"
+                            :class="previewMode === 'invitacion' ? 'bg-[#d4af37] text-black font-bold' : 'bg-white/5 text-zinc-400 hover:text-white'"
+                            class="px-4 py-1.5 rounded-full text-[11px] uppercase tracking-wider transition">
+                            Vista Invitación
+                        </button>
+                        <button type="button" @click="previewMode = 'qr'"
+                            :class="previewMode === 'qr' ? 'bg-[#d4af37] text-black font-bold' : 'bg-white/5 text-zinc-400 hover:text-white'"
+                            class="px-4 py-1.5 rounded-full text-[11px] uppercase tracking-wider transition">
+                            Pase y Escáner QR
                         </button>
                     </div>
-                </div>
 
-                <!-- Celular -->
-                <div class="lg:col-span-7 flex flex-col items-center">
-                    <div class="phone-frame w-[295px] sm:w-[315px] h-[595px] bg-[#0b0b0e]">
+                    <!-- Marco de Celular -->
+                    <div class="phone-frame w-[305px] sm:w-[325px] h-[610px] transition-colors duration-500"
+                         :style="'background-color:' + currentTheme().bg + '; color:' + currentTheme().text">
                         <div class="phone-notch"></div>
 
-                        <!-- Verde: ACCESO AUTORIZADO -->
-                        <div x-show="scanState === 'valid'" style="display:none;" class="absolute inset-0 z-40 bg-emerald-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center fade-in">
-                            <div class="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center text-4xl font-bold shadow-lg shadow-emerald-500/40 mb-5">✓</div>
-                            <p class="text-[10px] uppercase tracking-[0.3em] text-emerald-300 font-bold mb-2">Check-in en 1 segundo</p>
-                            <h3 class="font-serif-elegant text-2xl font-bold text-white mb-2">ACCESO AUTORIZADO</h3>
-                            <div class="bg-black/40 border border-emerald-500/30 rounded-xl p-4 w-full mt-3 text-xs space-y-1 text-emerald-100">
-                                <p class="font-bold text-sm text-white" x-text="currentGuest().name"></p>
-                                <p x-text="currentGuest().zone"></p>
-                                <p class="text-[10px] text-emerald-300/80 uppercase tracking-widest pt-1">Registrado en vivo · Ahora</p>
-                            </div>
-                            <button @click="simularEscaneo()" class="mt-6 text-[11px] uppercase tracking-widest text-emerald-300 underline">Probar re-escaneo (anti-colados)</button>
+                        <!-- Marca de agua protectora -->
+                        <div class="watermark-overlay absolute inset-0 z-30 flex items-center justify-center">
+                            <span class="rotate-[-28deg] text-[13px] font-bold tracking-[0.4em] uppercase opacity-[0.12] select-none"
+                                  :style="'color:' + currentTheme().text">VISTA PREVIA · INVIPREMIUM</span>
                         </div>
 
-                        <!-- Rojo: PASE YA UTILIZADO -->
-                        <div x-show="scanState === 'used'" style="display:none;" class="absolute inset-0 z-40 bg-red-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center fade-in">
-                            <div class="w-20 h-20 rounded-full bg-red-600 text-white flex items-center justify-center text-4xl font-bold shadow-lg shadow-red-600/40 mb-5">✕</div>
-                            <p class="text-[10px] uppercase tracking-[0.3em] text-red-300 font-bold mb-2">Alerta Anti-Colados</p>
-                            <h3 class="font-serif-elegant text-2xl font-bold text-white mb-2">PASE YA UTILIZADO</h3>
-                            <div class="bg-black/40 border border-red-500/40 rounded-xl p-4 w-full mt-3 text-xs space-y-1 text-red-100">
-                                <p class="font-bold text-sm text-white" x-text="currentGuest().name"></p>
-                                <p>Este código QR ya registró su entrada.</p>
-                                <p class="text-[10px] text-red-300 uppercase tracking-widest pt-1">Acceso bloqueado automáticamente</p>
+                        <!-- Fondo de estrellas para Constelaciones / Princesas -->
+                        <div x-show="currentTheme().stars" class="starfield absolute inset-0 z-0 pointer-events-none"></div>
+
+                        <!-- Escáner Verde: ACCESO AUTORIZADO -->
+                        <div x-show="scanState === 'valid'" style="display:none;" class="absolute inset-0 z-40 bg-emerald-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center text-white fade-in">
+                            <div class="w-16 h-16 rounded-full bg-emerald-500 flex items-center justify-center text-3xl font-bold mb-4 shadow-lg shadow-emerald-500/40">✓</div>
+                            <p class="text-[10px] uppercase tracking-[0.3em] text-emerald-300 font-bold mb-1">Check-in en 1 segundo</p>
+                            <h3 class="font-serif-elegant text-xl font-bold mb-2">ACCESO AUTORIZADO</h3>
+                            <div class="bg-black/40 border border-emerald-500/30 rounded-xl p-3.5 w-full text-xs space-y-1">
+                                <p class="font-bold" x-text="form.festejado || 'Tu Evento'"></p>
+                                <p class="text-emerald-200">Familia Invitada · Mesa 05</p>
+                                <p class="text-[10px] text-emerald-300/80 uppercase pt-1">Guardado en Google Sheets</p>
                             </div>
-                            <button @click="scanState = 'idle'" class="mt-6 px-5 py-2 rounded-full bg-white/10 text-[11px] uppercase tracking-widest text-white">Volver al pase</button>
+                            <button @click="simularEscaneo()" class="mt-5 text-[11px] uppercase tracking-widest text-emerald-300 underline">Probar 2do escaneo (anti-colados)</button>
                         </div>
 
-                        <!-- Boda -->
-                        <div x-show="activeTab === 'boda'" class="h-full bg-[#0a0a0d] text-white pt-14 px-6 pb-6 flex flex-col items-center justify-between fade-in">
-                            <div class="text-center w-full">
-                                <p class="text-[9px] tracking-[0.45em] text-[#ebd07f] uppercase border-b border-white/10 pb-2 mb-4">Nuestra Boda</p>
-                                <h3 class="font-classic text-3xl font-bold leading-tight">ALEX <span class="gold-text italic text-2xl">&</span><br>REBECCA</h3>
-                                <p class="text-[11px] text-zinc-400 mt-2">Sábado 16 de Octubre · 2027</p>
-                            </div>
-                            <div class="w-full bg-white/[0.04] border border-[#d4af37]/30 rounded-2xl p-4 text-center">
-                                <p class="text-[9px] uppercase tracking-[0.25em] text-zinc-400">Invitado Especial</p>
-                                <p class="font-classic italic text-xl text-white mt-1">Sr. Carlos Mendieta</p>
-                                <p class="text-[10px] text-[#ebd07f] font-semibold tracking-[0.22em] uppercase mt-1">Mesa 12 · 2 Lugares</p>
-                            </div>
-                            <div class="text-center">
-                                <div class="bg-white p-2 rounded-xl inline-block"><div class="qr-svg"></div></div>
-                                <p class="text-[9px] text-zinc-500 uppercase tracking-widest mt-2">Presenta este QR en puerta</p>
-                            </div>
+                        <!-- Escáner Rojo: PASE YA UTILIZADO -->
+                        <div x-show="scanState === 'used'" style="display:none;" class="absolute inset-0 z-40 bg-red-950/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center text-white fade-in">
+                            <div class="w-16 h-16 rounded-full bg-red-600 flex items-center justify-center text-3xl font-bold mb-4 shadow-lg shadow-red-600/40">✕</div>
+                            <p class="text-[10px] uppercase tracking-[0.3em] text-red-300 font-bold mb-1">Alerta Anti-Colados</p>
+                            <h3 class="font-serif-elegant text-xl font-bold mb-2">PASE YA UTILIZADO</h3>
+                            <p class="text-xs text-red-100 bg-black/40 border border-red-500/40 rounded-xl p-3.5 w-full">Este QR ya ingresó previamente. Acceso bloqueado automáticamente.</p>
+                            <button @click="scanState = 'idle'" class="mt-5 px-5 py-2 rounded-full bg-white/10 text-[11px] uppercase tracking-widest">Volver</button>
                         </div>
 
-                        <!-- XV -->
-                        <div x-show="activeTab === 'xv'" style="display:none;" class="h-full bg-gradient-to-b from-[#fff5f7] to-[#fdeef1] text-zinc-900 pt-14 px-6 pb-6 flex flex-col items-center justify-between fade-in">
-                            <div class="text-center w-full">
-                                <p class="text-[9px] tracking-[0.35em] text-[#b76e79] font-bold uppercase mb-1">Mis XV Años</p>
-                                <h3 class="font-cursive text-5xl text-[#b76e79] mt-1">Valeria</h3>
-                                <p class="text-[11px] text-zinc-500 mt-1">Sábado 20 de Marzo · 2027</p>
-                            </div>
-                            <div class="w-full bg-white/90 border border-pink-200 rounded-2xl p-4 text-center shadow-sm">
-                                <p class="text-[9px] uppercase tracking-[0.25em] text-pink-400 font-semibold">Pase Personal</p>
-                                <p class="font-semibold text-lg text-zinc-800 mt-1">Sofía Hernández</p>
-                                <span class="inline-block mt-2 bg-[#b76e79] text-white text-[10px] font-bold tracking-widest uppercase px-4 py-1 rounded-full">Zona Lounge A</span>
-                            </div>
-                            <div class="text-center">
-                                <div class="bg-white p-2 rounded-xl shadow-sm inline-block border border-pink-100"><div class="qr-svg"></div></div>
-                                <p class="text-[9px] text-zinc-400 uppercase tracking-widest mt-2">Válido para 2 personas</p>
-                            </div>
-                        </div>
-
-                        <!-- Corp -->
-                        <div x-show="activeTab === 'corp'" style="display:none;" class="h-full bg-[#0d1117] text-white pt-14 px-6 pb-6 flex flex-col items-center justify-between fade-in">
-                            <div class="w-full text-center">
-                                <div class="w-10 h-10 mx-auto rounded-lg bg-[#d4af37]/15 border border-[#d4af37]/50 flex items-center justify-center font-serif-elegant font-bold text-[#ebd07f] text-sm mb-3">VS</div>
-                                <h3 class="font-serif-elegant text-lg font-bold tracking-[0.2em] uppercase">VÉRTICE SUMMIT</h3>
-                                <p class="text-[10px] text-[#ebd07f] tracking-[0.25em] uppercase mt-1">Santa Fe, CDMX · 2027</p>
-                            </div>
-                            <div class="w-full bg-white/[0.04] border-l-2 border-[#d4af37] rounded-r-xl p-4 text-left">
-                                <p class="text-[9px] uppercase tracking-[0.2em] text-zinc-400">Asistente Registrado</p>
-                                <p class="font-semibold text-base text-white mt-1">Ing. Roberto Gómez</p>
-                                <p class="text-[11px] text-zinc-400">Director de Operaciones · Grupo Apex</p>
-                                <span class="inline-block mt-2 text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-0.5 rounded">VIP EXECUTIVE PASS</span>
-                            </div>
-                            <div class="text-center">
-                                <div class="bg-white p-2 rounded-xl inline-block"><div class="qr-svg"></div></div>
-                                <p class="text-[9px] text-zinc-500 uppercase tracking-widest mt-2">Check-in en recepción</p>
-                            </div>
-                        </div>
-
-                        <!-- Oro -->
-                        <div x-show="activeTab === 'oro'" style="display:none;" class="h-full bg-gradient-to-b from-[#fdfbf7] to-[#f7f1e3] text-zinc-900 pt-14 px-6 pb-6 flex flex-col items-center justify-between fade-in">
-                            <div class="text-center w-full">
-                                <p class="font-serif-elegant text-[9px] tracking-[0.35em] text-[#a57c24] font-bold uppercase">50 Aniversario</p>
-                                <h3 class="font-cursive text-4xl text-zinc-900 mt-2">Fede & Jovita</h3>
-                                <p class="text-[10px] uppercase tracking-[0.25em] text-[#b38728] font-semibold mt-1">Bodas de Oro</p>
-                            </div>
-                            <div class="w-full bg-white border border-[#d4af37]/30 rounded-2xl p-4 text-center shadow-sm">
-                                <p class="text-[9px] uppercase tracking-[0.2em] text-zinc-400">Pase Exclusivo Para</p>
-                                <p class="font-serif-elegant font-bold text-lg text-zinc-900 mt-1">Familia Robles</p>
-                                <span class="inline-block mt-2 gold-btn text-[10px] font-bold tracking-[0.2em] uppercase px-5 py-1 rounded-full">Mesa 8</span>
-                            </div>
-                            <div class="text-center">
-                                <div class="bg-white p-2 rounded-xl shadow-sm inline-block border border-[#d4af37]/20"><div class="qr-svg"></div></div>
-                                <p class="text-[9px] text-zinc-500 uppercase tracking-widest mt-2">Escaneo directo en recepción</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- PAQUETES (ESTRATEGIA CENTRO EN $680 + BLOQUE EMPRESARIAL SEPARADO) -->
-    <section id="paquetes" class="py-24 bg-[#070709] border-b border-white/5">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-2xl mx-auto mb-16">
-                <p class="text-[11px] uppercase tracking-[0.3em] text-[#ebd07f] font-semibold mb-3">Paquetes Sociales</p>
-                <h2 class="font-classic text-3xl sm:text-4xl font-bold text-white mb-4">Elige tu base y agrega solo lo que necesitas</h2>
-                <p class="text-zinc-400 text-sm sm:text-base">Nuestra opción <strong class="text-[#ebd07f] font-medium">Completa de $680</strong> ya incluye todo el diseño a tu medida; los extras son únicamente herramientas avanzadas de control y tecnología.</p>
-            </div>
-
-            <!-- Grid de 3 columnas con $680 exactamente en el centro -->
-            <div class="grid lg:grid-cols-3 gap-7 items-stretch max-w-6xl mx-auto">
-
-                <!-- 1. ESENCIAL ($430) -->
-                <div class="glass-card rounded-3xl p-7 sm:p-8 flex flex-col justify-between transition" :class="form.planId === 'esencial' ? 'ring-2 ring-[#d4af37]' : ''">
-                    <div>
-                        <p class="text-[11px] uppercase tracking-[0.25em] text-zinc-400 font-semibold">Esencial</p>
-                        <div class="mt-3 flex items-baseline gap-1.5">
-                            <span class="font-serif-elegant text-4xl font-bold text-white">$430</span>
-                            <span class="text-xs text-zinc-400">MXN</span>
-                        </div>
-                        <p class="text-xs text-zinc-400 mt-2 pb-5 border-b border-white/10">Práctica y elegante para eventos sencillos o íntimos.</p>
-                        <ul class="mt-5 space-y-3 text-xs text-zinc-300">
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> Invitación web en plantilla elegante</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> Cuenta regresiva e itinerario</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> Botón directo a Google Maps / Waze</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> Confirmación sencilla a tu WhatsApp</li>
-                            <li class="flex gap-2.5 text-zinc-500"><span>—</span> Sin música, galería ni extras QR (agregables abajo)</li>
-                        </ul>
-                    </div>
-                    <button @click="selectPlan('esencial')" class="mt-8 w-full py-3.5 rounded-full border border-white/20 hover:border-[#d4af37] text-xs font-bold uppercase tracking-widest text-white transition">
-                        Elegir Esencial ($430)
-                    </button>
-                </div>
-
-                <!-- 2. COMPLETA ($680 — FOCO PRINCIPAL AL CENTRO) -->
-                <div class="relative rounded-3xl p-8 sm:p-9 bg-gradient-to-b from-[#1a150c] via-[#12100c] to-[#0c0b0f] border-2 border-[#d4af37] shadow-2xl shadow-[#d4af37]/15 flex flex-col justify-between lg:-my-3">
-                    <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 gold-btn px-5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.22em] whitespace-nowrap shadow-lg">
-                        ★ Más Elegida · Todo Incluido
-                    </div>
-                    <div>
-                        <p class="text-[11px] uppercase tracking-[0.25em] text-[#ebd07f] font-semibold">Invipremium Completa</p>
-                        <div class="mt-3 flex items-baseline gap-1.5">
-                            <span class="font-serif-elegant text-5xl font-bold gold-text">$680</span>
-                            <span class="text-xs text-zinc-300">MXN</span>
-                        </div>
-                        <p class="text-xs text-zinc-300 mt-2 pb-5 border-b border-[#d4af37]/25">La experiencia web completa a tu medida. Ideal para bodas, XV años y celebraciones memorables.</p>
-                        <ul class="mt-5 space-y-3 text-xs text-zinc-100">
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f] font-bold">✓</span> <strong>Diseño personalizado</strong> a tus colores y temática</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f] font-bold">✓</span> <strong>Música de fondo</strong> al abrir la invitación</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f] font-bold">✓</span> <strong>Galería de fotos</strong> de tu sesión</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f] font-bold">✓</span> Cuenta regresiva, itinerario y Google Maps</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f] font-bold">✓</span> Padres / padrinos, código de vestimenta y avisos</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f] font-bold">✓</span> Mesa de regalos y/o lluvia de sobres</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f] font-bold">✓</span> Confirmación organizada a WhatsApp</li>
-                        </ul>
-                        <p class="mt-4 text-[11px] text-[#ebd07f]/90 bg-[#d4af37]/10 border border-[#d4af37]/20 rounded-xl p-3">
-                            ¿Necesitas QR, listas automáticas o escáner? Agrégalos abajo uno por uno.
-                        </p>
-                    </div>
-                    <button @click="selectPlan('completa')" class="mt-7 w-full py-4 rounded-full gold-btn text-xs font-bold uppercase tracking-[0.18em] transition shadow-lg shadow-[#d4af37]/20">
-                        Armar con Completa ($680)
-                    </button>
-                </div>
-
-                <!-- 3. VIP TECNOLÓGICO ($1,590 — COMBO CON TODO EL SUITE QR) -->
-                <div class="glass-card rounded-3xl p-7 sm:p-8 flex flex-col justify-between transition" :class="form.planId === 'vip' ? 'ring-2 ring-[#d4af37]' : ''">
-                    <div>
-                        <div class="flex items-center justify-between">
-                            <p class="text-[11px] uppercase tracking-[0.25em] text-[#ebd07f] font-semibold">VIP Tecnológico</p>
-                            <span class="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold">Ahorras $170</span>
-                        </div>
-                        <div class="mt-3 flex items-baseline gap-1.5">
-                            <span class="font-serif-elegant text-4xl font-bold text-white">$1,590</span>
-                            <span class="text-xs text-zinc-400">MXN</span>
-                        </div>
-                        <p class="text-xs text-zinc-400 mt-2 pb-5 border-b border-white/10">Para eventos importantes que exigen control total, cero colados y logística profesional.</p>
-                        <ul class="mt-5 space-y-3 text-xs text-zinc-300">
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> <strong>Todo lo del plan Completa ($680)</strong></li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> Confirmación automática a <strong>Google Sheets</strong></li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> <strong>Pases QR únicos ilimitados</strong> y mesas</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> <strong>Escáner QR en puerta</strong> anti-colados</li>
-                            <li class="flex gap-2.5"><span class="text-[#ebd07f]">✓</span> <strong>Álbum de fotos QR</strong> para cada mesa</li>
-                        </ul>
-                    </div>
-                    <button @click="selectPlan('vip')" class="mt-8 w-full py-3.5 rounded-full border border-[#d4af37]/60 hover:bg-[#d4af37]/15 text-xs font-bold uppercase tracking-widest text-[#ebd07f] transition">
-                        Elegir VIP Total ($1,590)
-                    </button>
-                </div>
-            </div>
-
-            <!-- Bloque separado para Empresas / B2B -->
-            <div class="max-w-6xl mx-auto mt-10">
-                <div class="glass-card rounded-3xl p-7 sm:p-9 border-white/15 bg-gradient-to-r from-[#0e1118] via-[#0c0d12] to-[#0e1118] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-                    <div class="max-w-2xl">
-                        <div class="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.25em] text-sky-400 font-bold mb-2">
-                            <span>●</span> División Corporativa & B2B
-                        </div>
-                        <h3 class="font-classic text-2xl sm:text-3xl font-bold text-white mb-2">Eventos Empresariales, Congresos y Cenas de Gala</h3>
-                        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                            Portal con la identidad de tu marca, registro corporativo (empresa y cargo), gafetes QR masivos, check-in en 1 segundo desde tablet y dashboard de asistencia en vivo exportable a Excel.
-                        </p>
-                    </div>
-                    <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-3 flex-shrink-0 w-full lg:w-auto">
-                        <div class="flex items-baseline gap-1.5">
-                            <span class="text-xs text-zinc-400">Desde</span>
-                            <span class="font-serif-elegant text-3xl font-bold text-white">$2,900</span>
-                            <span class="text-xs text-zinc-400">MXN</span>
-                        </div>
-                        <button @click="selectPlan('empresarial')" class="w-full sm:w-auto px-7 py-3.5 rounded-full bg-white text-[#070709] hover:bg-[#ebd07f] text-xs font-bold uppercase tracking-widest transition">
-                            Configurar Empresarial
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- CONFIGURADOR MINUCIOSO CON CALCULADORA EN VIVO (SIN PAGOS) -->
-    <section id="configurador" class="py-24 obsidian-glow">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-2xl mx-auto mb-12">
-                <p class="text-[11px] uppercase tracking-[0.3em] text-[#ebd07f] font-semibold mb-3">Configurador Interactivo</p>
-                <h2 class="font-classic text-3xl sm:text-4xl font-bold text-white mb-3">Arma tu invitación al detalle</h2>
-                <p class="text-zinc-400 text-sm sm:text-base">El total se actualiza en tiempo real conforme activas funciones. <strong class="text-zinc-200 font-medium">Sin cobros en línea</strong>: envías tu configuración y cerramos por WhatsApp.</p>
-            </div>
-
-            <!-- Pasos -->
-            <div x-show="!submitted" class="max-w-3xl mx-auto mb-10">
-                <div class="grid grid-cols-4 gap-2 sm:gap-4">
-                    <template x-for="(label, idx) in ['1. Base y Evento', '2. Estilo', '3. Tecnología', '4. Envío']">
-                        <button type="button" @click="step = idx + 1" class="text-left focus:outline-none">
-                            <div class="h-1.5 rounded-full transition-all duration-300 mb-2" :class="step >= idx + 1 ? 'bg-[#d4af37]' : 'bg-white/10'"></div>
-                            <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider"
-                                :class="step === idx + 1 ? 'text-[#ebd07f]' : (step > idx + 1 ? 'text-zinc-300' : 'text-zinc-600')"
-                                x-text="label"></span>
-                        </button>
-                    </template>
-                </div>
-            </div>
-
-            <div class="grid lg:grid-cols-12 gap-8 items-start">
-                <!-- Columna izquierda: 4 pasos -->
-                <div class="lg:col-span-8 glass-card rounded-3xl p-6 sm:p-9 shadow-2xl">
-
-                    <!-- PASO 1 -->
-                    <div x-show="!submitted && step === 1" class="space-y-6 fade-in">
-                        <div>
-                            <h3 class="font-serif-elegant text-lg text-white font-semibold mb-1">Paso 1 · Tu paquete base y datos del evento</h3>
-                            <p class="text-xs text-zinc-400">Puedes cambiar de paquete en cualquier momento; el precio se ajusta al instante.</p>
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2.5">Paquete base</label>
-                            <div class="grid sm:grid-cols-3 gap-3">
-                                <button type="button" @click="setBasePlan('esencial')"
-                                    :class="form.planId === 'esencial' ? 'border-[#d4af37] bg-[#d4af37]/15' : 'border-white/10 bg-black/30 hover:border-white/25'"
-                                    class="p-3.5 rounded-xl border text-left transition">
-                                    <p class="text-xs font-bold text-white">Esencial</p>
-                                    <p class="font-serif-elegant text-lg font-bold text-[#ebd07f] mt-0.5">$430 <span class="text-[10px] font-sans text-zinc-400">MXN</span></p>
-                                    <p class="text-[10px] text-zinc-400 mt-1">Plantilla limpia y datos clave</p>
-                                </button>
-
-                                <button type="button" @click="setBasePlan('completa')"
-                                    :class="form.planId === 'completa' ? 'border-[#d4af37] bg-[#d4af37]/15' : 'border-white/10 bg-black/30 hover:border-white/25'"
-                                    class="p-3.5 rounded-xl border text-left transition relative">
-                                    <span class="absolute -top-2 right-2.5 gold-btn text-[8px] font-bold uppercase px-2 py-0.5 rounded-full">Más Elegida</span>
-                                    <p class="text-xs font-bold text-white">Completa</p>
-                                    <p class="font-serif-elegant text-lg font-bold text-[#ebd07f] mt-0.5">$680 <span class="text-[10px] font-sans text-zinc-400">MXN</span></p>
-                                    <p class="text-[10px] text-zinc-300 mt-1">Diseño a medida, música y galería</p>
-                                </button>
-
-                                <button type="button" @click="setBasePlan('empresarial')"
-                                    :class="form.planId === 'empresarial' ? 'border-sky-400 bg-sky-400/15' : 'border-white/10 bg-black/30 hover:border-white/25'"
-                                    class="p-3.5 rounded-xl border text-left transition">
-                                    <p class="text-xs font-bold text-white">Empresarial B2B</p>
-                                    <p class="font-serif-elegant text-lg font-bold text-sky-300 mt-0.5">$2,900+ <span class="text-[10px] font-sans text-zinc-400">MXN</span></p>
-                                    <p class="text-[10px] text-zinc-400 mt-1">Congresos, QR y dashboard</p>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2.5">Tipo de evento</label>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                <template x-for="item in ['Boda', 'XV Años', 'Corporativo', 'Aniversario', 'Graduación', 'Bautizo', 'Cumpleaños', 'Otro']">
-                                    <button type="button" @click="form.tipo = item"
-                                        :class="form.tipo === item ? 'border-[#d4af37] bg-[#d4af37]/15 text-white' : 'border-white/10 bg-black/30 text-zinc-400 hover:border-white/25'"
-                                        class="py-2.5 px-3 rounded-xl border text-xs font-medium transition" x-text="item"></button>
-                                </template>
-                            </div>
-                        </div>
-
-                        <div class="grid sm:grid-cols-2 gap-4">
+                        <!-- MODO 1: INVITACIÓN EN VIVO -->
+                        <div x-show="previewMode === 'invitacion'" class="relative z-10 h-full overflow-y-auto pt-12 pb-6 px-5 flex flex-col justify-between text-center">
                             <div>
-                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Nombre de festejados o empresa</label>
-                                <input type="text" x-model="form.festejado" placeholder="Ej. Ana y Luis / Vértice Summit" class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Fecha estimada</label>
-                                <input type="text" x-model="form.fecha" placeholder="Ej. 18 de Julio 2027" class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
-                            </div>
-                        </div>
+                                <!-- Badge música -->
+                                <div x-show="form.musica === 'Sí'" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] uppercase tracking-widest mb-4"
+                                     :style="'background:' + currentTheme().card + '; border:1px solid ' + currentTheme().accent + '44; color:' + currentTheme().accent">
+                                    <span>♪</span>
+                                    <span x-text="form.cancion ? form.cancion.slice(0,20) : 'Música activa'"></span>
+                                </div>
 
-                        <div class="grid sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Invitados aproximados</label>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <template x-for="rango in ['Hasta 80', '80 a 180', '180 a 350', 'Más de 350']">
-                                        <button type="button" @click="form.invitados = rango"
-                                            :class="form.invitados === rango ? 'border-[#d4af37] bg-[#d4af37]/15 text-white' : 'border-white/10 bg-black/30 text-zinc-400'"
-                                            class="py-2 rounded-lg border text-xs transition" x-text="rango"></button>
+                                <!-- Ícono temático sutil -->
+                                <div class="text-2xl mb-1" x-text="currentTheme().icon"></div>
+
+                                <p class="text-[9px] uppercase tracking-[0.38em] font-bold mb-2"
+                                   :style="'color:' + currentTheme().accent"
+                                   x-text="form.tipo"></p>
+
+                                <h3 class="leading-tight font-bold mb-3 break-words"
+                                    :class="currentTheme().titleClass"
+                                    x-text="form.festejado || defaultTitle()"></h3>
+
+                                <p x-show="form.temaId === 'personalizada' && form.ideaCustom"
+                                   class="text-[10px] italic px-3 py-1 rounded-lg inline-block mb-2"
+                                   :style="'background:' + currentTheme().card + '; color:' + currentTheme().accent"
+                                   x-text="'Tema: ' + form.ideaCustom"></p>
+
+                                <div class="rounded-2xl p-3.5 my-3" :style="'background:' + currentTheme().card + '; border:1px solid ' + currentTheme().accent + '33'">
+                                    <p class="text-[11px] font-semibold" x-text="'📅 ' + (form.fecha || '18 de Julio · 2027')"></p>
+                                    <p class="text-[10px] opacity-80 mt-1" x-text="'📍 ' + (form.ciudad || 'CDMX / Estado de México')"></p>
+                                </div>
+
+                                <!-- Mini cuenta regresiva -->
+                                <div x-show="form.secciones.includes('Cuenta regresiva')" class="grid grid-cols-4 gap-1.5 my-3">
+                                    <template x-for="u in [{n:'45',l:'Días'},{n:'12',l:'Hrs'},{n:'30',l:'Min'},{n:'18',l:'Seg'}]">
+                                        <div class="rounded-xl py-2" :style="'background:' + currentTheme().card + '; border:1px solid ' + currentTheme().accent + '28'">
+                                            <p class="text-xs font-bold" :style="'color:' + currentTheme().accent" x-text="u.n"></p>
+                                            <p class="text-[8px] uppercase opacity-70" x-text="u.l"></p>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <!-- Chips de secciones activas -->
+                                <div class="flex flex-wrap justify-center gap-1.5 mt-3">
+                                    <template x-for="sec in form.secciones.slice(0, 5)">
+                                        <span class="text-[9px] px-2.5 py-1 rounded-full"
+                                              :style="'background:' + currentTheme().card + '; border:1px solid ' + currentTheme().accent + '33'"
+                                              x-text="sec"></span>
                                     </template>
                                 </div>
                             </div>
-                            <div>
-                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Ciudad o salón (opcional)</label>
-                                <input type="text" x-model="form.ciudad" placeholder="Ej. CDMX / Estado de México" class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
+
+                            <div class="pt-4">
+                                <div class="w-full py-2.5 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] shadow-md"
+                                     :style="'background:' + currentTheme().accent + '; color:' + currentTheme().btnText">
+                                    Confirmar Asistencia
+                                </div>
+                                <p class="text-[8px] uppercase tracking-[0.25em] opacity-55 mt-3">Vista Previa · INVIPREMIUM</p>
                             </div>
                         </div>
 
-                        <div class="pt-3 flex justify-end">
-                            <button type="button" @click="step = 2" class="gold-btn px-7 py-3 rounded-full text-xs font-bold uppercase tracking-widest transition">
-                                Siguiente: Estilo y Secciones →
+                        <!-- MODO 2: PASE QR EN VIVO -->
+                        <div x-show="previewMode === 'qr'" style="display:none;" class="relative z-10 h-full pt-12 pb-6 px-5 flex flex-col justify-between text-center fade-in">
+                            <div>
+                                <p class="text-[9px] uppercase tracking-[0.35em] font-bold mb-1" :style="'color:' + currentTheme().accent">Pase de Acceso QR</p>
+                                <h3 class="font-bold text-xl leading-tight" :class="currentTheme().titleClass" x-text="form.festejado || defaultTitle()"></h3>
+                                <p class="text-[10px] opacity-75 mt-1" x-text="form.fecha || '2027'"></p>
+                            </div>
+
+                            <div class="rounded-2xl p-4" :style="'background:' + currentTheme().card + '; border:1px solid ' + currentTheme().accent + '44'">
+                                <p class="text-[9px] uppercase tracking-widest opacity-70">Invitado Confirmado</p>
+                                <p class="font-bold text-base mt-0.5">Familia Invitada</p>
+                                <span class="inline-block mt-1.5 mb-3 px-3 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-widest"
+                                      :style="'background:' + currentTheme().accent + '; color:' + currentTheme().btnText">Mesa 05 · 4 Pases</span>
+                                <div class="bg-white p-2 rounded-xl inline-block"><div class="qr-svg"></div></div>
+                            </div>
+
+                            <button type="button" @click="simularEscaneo()"
+                                    class="w-full py-2.5 rounded-full bg-emerald-500 text-black text-[10px] font-bold uppercase tracking-widest shadow-lg">
+                                📷 Simular Escaneo en Puerta
                             </button>
                         </div>
                     </div>
 
-                    <!-- PASO 2: ESTILO Y SECCIONES DE CONTENIDO -->
-                    <div x-show="!submitted && step === 2" style="display:none;" class="space-y-6 fade-in">
+                    <!-- Mini Ticket de Precio en Vivo debajo del celular -->
+                    <div class="w-full max-w-[325px] mt-4 glass-card rounded-2xl p-4 flex items-center justify-between">
                         <div>
-                            <h3 class="font-serif-elegant text-lg text-white font-semibold mb-1">Paso 2 · Estilo visual, música y secciones</h3>
-                            <p class="text-xs text-zinc-400">Define cómo quieres que se vea y qué bloques informativos incluirá tu invitación.</p>
+                            <p class="text-[10px] uppercase tracking-widest text-zinc-400" x-text="planMeta().label"></p>
+                            <p class="text-[11px] text-emerald-400" x-show="comboDiscount() > 0" style="display:none;">Combo VIP (-$170 aplicado)</p>
+                            <p class="text-[11px] text-zinc-500" x-show="comboDiscount() === 0">Sin pagos en línea</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] text-zinc-400" x-show="form.planId === 'empresarial'">Desde </span>
+                            <span class="font-serif-elegant text-2xl font-bold gold-text" x-text="'$' + totalEstimado().toLocaleString('es-MX')"></span>
+                            <span class="text-[10px] text-zinc-400"> MXN</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- COLUMNA DERECHA: PANEL CREADOR EN 4 PASOS -->
+                <div class="lg:col-span-7 glass-card rounded-3xl p-6 sm:p-9 shadow-2xl">
+                    <!-- Barra de pasos -->
+                    <div x-show="!submitted" class="grid grid-cols-4 gap-2 sm:gap-3 mb-8">
+                        <template x-for="(label, idx) in ['1. Tu Evento', '2. Temática', '3. Tecnología', '4. Producir']">
+                            <button type="button" @click="step = idx + 1" class="text-left focus:outline-none">
+                                <div class="h-1.5 rounded-full mb-1.5 transition" :class="step >= idx + 1 ? 'bg-[#d4af37]' : 'bg-white/10'"></div>
+                                <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider"
+                                      :class="step === idx + 1 ? 'text-[#ebd07f]' : (step > idx + 1 ? 'text-zinc-300' : 'text-zinc-600')"
+                                      x-text="label"></span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <!-- PASO 1: EVENTO Y PLAN -->
+                    <div x-show="!submitted && step === 1" class="space-y-5 fade-in">
+                        <div>
+                            <h2 class="font-serif-elegant text-lg text-white font-semibold">Paso 1 · Personaliza tu portada</h2>
+                            <p class="text-xs text-zinc-400 mt-0.5">Escribe abajo y mira cómo se actualiza el celular en vivo.</p>
                         </div>
 
-                        <!-- Paleta -->
                         <div>
-                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2.5">Paleta de colores</label>
-                            <div class="grid sm:grid-cols-2 gap-3">
-                                <template x-for="p in paletas">
-                                    <button type="button" @click="form.paleta = p.name"
-                                        :class="form.paleta === p.name ? 'border-[#d4af37] bg-[#d4af37]/10' : 'border-white/10 bg-black/30 hover:border-white/25'"
-                                        class="p-3.5 rounded-xl border flex items-center justify-between text-left transition">
+                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Paquete base</label>
+                            <div class="grid sm:grid-cols-3 gap-2.5">
+                                <button type="button" @click="setBasePlan('esencial')"
+                                    :class="form.planId === 'esencial' ? 'border-[#d4af37] bg-[#d4af37]/15' : 'border-white/10 bg-black/30'"
+                                    class="p-3 rounded-xl border text-left transition">
+                                    <p class="text-xs font-bold text-white">Esencial</p>
+                                    <p class="font-serif-elegant text-base font-bold text-[#ebd07f]">$430 <span class="text-[10px] font-sans text-zinc-400">MXN</span></p>
+                                </button>
+                                <button type="button" @click="setBasePlan('completa')"
+                                    :class="form.planId === 'completa' ? 'border-[#d4af37] bg-[#d4af37]/15' : 'border-white/10 bg-black/30'"
+                                    class="p-3 rounded-xl border text-left transition relative">
+                                    <span class="absolute -top-2 right-2 gold-btn text-[8px] font-bold uppercase px-2 py-0.5 rounded-full">Más Elegida</span>
+                                    <p class="text-xs font-bold text-white">Completa</p>
+                                    <p class="font-serif-elegant text-base font-bold text-[#ebd07f]">$680 <span class="text-[10px] font-sans text-zinc-400">MXN</span></p>
+                                </button>
+                                <button type="button" @click="setBasePlan('empresarial')"
+                                    :class="form.planId === 'empresarial' ? 'border-sky-400 bg-sky-400/15' : 'border-white/10 bg-black/30'"
+                                    class="p-3 rounded-xl border text-left transition">
+                                    <p class="text-xs font-bold text-white">Empresarial B2B</p>
+                                    <p class="font-serif-elegant text-base font-bold text-sky-300">$2,900+ <span class="text-[10px] font-sans text-zinc-400">MXN</span></p>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Tipo de evento</label>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <template x-for="item in ['XV Años', 'Boda', 'Corporativo', 'Infantil', 'Aniversario', 'Graduación', 'Bautizo', 'Otro']">
+                                    <button type="button" @click="form.tipo = item"
+                                        :class="form.tipo === item ? 'border-[#d4af37] bg-[#d4af37]/15 text-white' : 'border-white/10 bg-black/30 text-zinc-400'"
+                                        class="py-2 px-2 rounded-xl border text-xs font-medium transition" x-text="item"></button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Nombre en portada (escribe para verlo)</label>
+                                <input type="text" x-model="form.festejado" placeholder="Ej. Valeria / Ana & Luis / Summit 2027"
+                                    class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Fecha de tu evento</label>
+                                <input type="text" x-model="form.fecha" placeholder="Ej. 24 de Julio · 2027"
+                                    class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Salón o ciudad</label>
+                                <input type="text" x-model="form.ciudad" placeholder="Ej. Hacienda San Ángel, CDMX"
+                                    class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Invitados aprox.</label>
+                                <select x-model="form.invitados" class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white focus:border-[#d4af37] focus:outline-none">
+                                    <option>Hasta 80 personas</option>
+                                    <option>80 a 180 personas</option>
+                                    <option>180 a 350 personas</option>
+                                    <option>Más de 350 personas</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 flex justify-end">
+                            <button type="button" @click="step = 2" class="gold-btn px-7 py-3 rounded-full text-xs font-bold uppercase tracking-widest transition">
+                                Siguiente: Elegir Temática →
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- PASO 2: TEMÁTICAS VISUALES (CONSTELACIONES, PRINCESAS, ETC.) -->
+                    <div x-show="!submitted && step === 2" style="display:none;" class="space-y-5 fade-in">
+                        <div>
+                            <h2 class="font-serif-elegant text-lg text-white font-semibold">Paso 2 · Elige el universo visual y música</h2>
+                            <p class="text-xs text-zinc-400 mt-0.5">Toca cualquier temática para verla aplicada al instante en tu celular.</p>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 gap-2.5">
+                            <template x-for="t in temas" :key="t.id">
+                                <button type="button" @click="form.temaId = t.id"
+                                    :class="form.temaId === t.id ? 'border-[#d4af37] bg-[#d4af37]/12' : 'border-white/10 bg-black/30 hover:border-white/25'"
+                                    class="p-3 rounded-xl border flex items-center justify-between text-left transition">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="text-lg" x-text="t.icon"></span>
                                         <div>
-                                            <p class="text-xs font-semibold text-white" x-text="p.name"></p>
-                                            <p class="text-[10px] text-zinc-400 mt-0.5" x-text="p.desc"></p>
+                                            <p class="text-xs font-semibold text-white" x-text="t.name"></p>
+                                            <p class="text-[10px] text-zinc-400" x-text="t.desc"></p>
                                         </div>
-                                        <div class="flex -space-x-1.5">
-                                            <span class="w-5 h-5 rounded-full border border-white/20" :style="'background:' + p.c1"></span>
-                                            <span class="w-5 h-5 rounded-full border border-white/20" :style="'background:' + p.c2"></span>
-                                        </div>
-                                    </button>
-                                </template>
-                            </div>
+                                    </div>
+                                    <span class="w-4 h-4 rounded-full border border-white/25 flex-shrink-0" :style="'background:' + t.accent"></span>
+                                </button>
+                            </template>
                         </div>
 
-                        <!-- Línea de diseño -->
-                        <div>
-                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2.5">Línea de diseño</label>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                <template x-for="st in ['Minimalista de Lujo', 'Editorial Clásico', 'Romántico / Floral', 'Corporativo Tech']">
-                                    <button type="button" @click="form.estilo = st"
-                                        :class="form.estilo === st ? 'border-[#d4af37] bg-[#d4af37]/15 text-white' : 'border-white/10 bg-black/30 text-zinc-400 hover:border-white/25'"
-                                        class="py-2.5 px-3 rounded-xl border text-xs font-medium transition" x-text="st"></button>
-                                </template>
-                            </div>
+                        <!-- Campo libre si eligen Idea Personalizada -->
+                        <div x-show="form.temaId === 'personalizada'" class="fade-in">
+                            <label class="block text-[11px] uppercase tracking-widest text-[#ebd07f] mb-1.5">Describe tu temática soñada (la diseñamos a medida)</label>
+                            <input type="text" x-model="form.ideaCustom" placeholder="Ej. Mariposas neón, París de noche, Casino Royale, Superhéroes..."
+                                class="w-full bg-[#0c0c10] border border-[#d4af37]/50 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none">
                         </div>
 
-                        <!-- Secciones informativas incluidas -->
+                        <!-- Secciones -->
                         <div>
-                            <div class="flex items-center justify-between mb-2.5">
-                                <label class="text-[11px] uppercase tracking-widest text-zinc-400">Secciones que quieres incluir</label>
-                                <span class="text-[10px] text-emerald-400 font-medium" x-text="form.planId === 'esencial' ? 'Incluidas en Esencial / Completa' : 'Todas incluidas en tu plan'"></span>
-                            </div>
-                            <div class="flex flex-wrap gap-2">
+                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Secciones de tu invitación</label>
+                            <div class="flex flex-wrap gap-1.5">
                                 <template x-for="sec in seccionesDisponibles">
                                     <button type="button" @click="toggleSeccion(sec)"
-                                        :class="form.secciones.includes(sec) ? 'border-[#d4af37] bg-[#d4af37]/15 text-white' : 'border-white/10 bg-black/30 text-zinc-500 hover:border-white/25'"
-                                        class="px-3.5 py-2 rounded-full border text-xs transition flex items-center gap-1.5">
-                                        <span x-show="form.secciones.includes(sec)" class="text-[#ebd07f]">✓</span>
+                                        :class="form.secciones.includes(sec) ? 'border-[#d4af37] bg-[#d4af37]/15 text-white' : 'border-white/10 bg-black/30 text-zinc-500'"
+                                        class="px-3 py-1.5 rounded-full border text-[11px] transition">
+                                        <span x-show="form.secciones.includes(sec)" class="text-[#ebd07f]">✓ </span>
                                         <span x-text="sec"></span>
                                     </button>
                                 </template>
@@ -740,119 +606,109 @@
                         </div>
 
                         <!-- Música -->
-                        <div class="grid sm:grid-cols-2 gap-4 items-end">
+                        <div class="grid sm:grid-cols-2 gap-3 items-end">
                             <div>
-                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">¿Música de fondo al abrir?</label>
+                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">¿Música al abrir?</label>
                                 <div class="grid grid-cols-2 gap-2">
                                     <button type="button" @click="form.musica = 'Sí'"
                                         :class="form.musica === 'Sí' ? 'border-[#d4af37] bg-[#d4af37]/15 text-white' : 'border-white/10 bg-black/30 text-zinc-400'"
-                                        class="py-2.5 rounded-xl border text-xs font-medium">Sí, con música</button>
+                                        class="py-2 rounded-xl border text-xs">Sí, con música</button>
                                     <button type="button" @click="form.musica = 'No'; form.cancion = ''"
                                         :class="form.musica === 'No' ? 'border-[#d4af37] bg-[#d4af37]/15 text-white' : 'border-white/10 bg-black/30 text-zinc-400'"
-                                        class="py-2.5 rounded-xl border text-xs font-medium">No, silenciosa</button>
+                                        class="py-2 rounded-xl border text-xs">Silenciosa</button>
                                 </div>
                             </div>
-                            <div x-show="form.musica === 'Sí'" class="fade-in">
-                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Canción (opcional)</label>
-                                <input type="text" x-model="form.cancion" placeholder="Ej. Perfect / Instrumental piano"
-                                    class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
+                            <div x-show="form.musica === 'Sí'">
+                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Canción (opcional)</label>
+                                <input type="text" x-model="form.cancion" placeholder="Ej. A Thousand Years / Piano"
+                                    class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
                             </div>
                         </div>
 
-                        <div class="pt-3 flex justify-between items-center">
+                        <div class="pt-2 flex justify-between items-center">
                             <button type="button" @click="step = 1" class="text-xs text-zinc-400 hover:text-white uppercase tracking-widest">← Atrás</button>
                             <button type="button" @click="step = 3" class="gold-btn px-7 py-3 rounded-full text-xs font-bold uppercase tracking-widest transition">
-                                Siguiente: Extras de Tecnología →
+                                Siguiente: Tecnología QR →
                             </button>
                         </div>
                     </div>
 
-                    <!-- PASO 3: EXTRAS DE TECNOLOGÍA (CON PRECIOS TRANSPARENTES) -->
-                    <div x-show="!submitted && step === 3" style="display:none;" class="space-y-6 fade-in">
+                    <!-- PASO 3: EXTRAS DE TECNOLOGÍA -->
+                    <div x-show="!submitted && step === 3" style="display:none;" class="space-y-5 fade-in">
                         <div>
-                            <h3 class="font-serif-elegant text-lg text-white font-semibold mb-1">Paso 3 · Extras de Tecnología y Control QR</h3>
-                            <p class="text-xs text-zinc-400" x-show="form.planId !== 'empresarial'">
-                                Opcionales para eventos importantes. Activa solo las herramientas que necesites; si eliges los 4 módulos QR con el plan Completa, obtienes <strong class="text-emerald-400">-$170 de ahorro automático</strong>.
-                            </p>
-                            <p class="text-xs text-sky-300" x-show="form.planId === 'empresarial'" style="display:none;">
-                                Tu plan Empresarial ya incluye registro corporativo en Google Sheets, gafetes QR masivos y escáner en puerta. Marca cualquier requerimiento adicional si aplica.
-                            </p>
+                            <h2 class="font-serif-elegant text-lg text-white font-semibold">Paso 3 · Extras de Tecnología (Opcionales)</h2>
+                            <p class="text-xs text-zinc-400 mt-0.5">Tu invitación Completa ($680) ya trae todo lo bonito; aquí solo agregas automatización avanzada si tu evento lo requiere.</p>
                         </div>
 
-                        <!-- Botón rápido Combo VIP (solo en sociales) -->
-                        <div x-show="form.planId !== 'empresarial'" class="rounded-2xl bg-[#d4af37]/10 border border-[#d4af37]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div x-show="form.planId !== 'empresarial'" class="rounded-2xl bg-[#d4af37]/10 border border-[#d4af37]/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                                <p class="text-xs font-bold text-[#ebd07f]">⚡ Activar Suite Tecnológica Completa (VIP)</p>
-                                <p class="text-[11px] text-zinc-300 mt-0.5">Enciende los 4 módulos de automatización QR y aplica el ahorro Combo.</p>
+                                <p class="text-xs font-bold text-[#ebd07f]">⚡ Combo VIP Tecnológico (-$170 de ahorro)</p>
+                                <p class="text-[11px] text-zinc-300">Activa los 4 módulos QR con descuento automático.</p>
                             </div>
                             <button type="button" @click="toggleComboVip()"
-                                class="px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition whitespace-nowrap"
+                                class="px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition"
                                 :class="hasFullVipTech() ? 'bg-emerald-500 text-black' : 'gold-btn'">
-                                <span x-text="hasFullVipTech() ? '✓ Suite VIP Activa' : 'Activar Todo (-$170)'"></span>
+                                <span x-text="hasFullVipTech() ? '✓ Suite VIP Activa' : 'Activar Suite VIP'"></span>
                             </button>
                         </div>
 
-                        <div class="space-y-3">
+                        <div class="space-y-2.5">
                             <template x-for="extra in extrasCatalogo" :key="extra.id">
                                 <button type="button" @click="toggleExtra(extra.id)"
                                     :class="form.extrasIds.includes(extra.id) ? 'border-[#d4af37] bg-[#d4af37]/12' : 'border-white/10 bg-black/30 hover:border-white/25'"
-                                    class="w-full p-4 rounded-2xl border text-left flex items-center justify-between gap-4 transition">
+                                    class="w-full p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition">
                                     <div class="flex items-start gap-3">
-                                        <div class="w-5 h-5 rounded-md border flex-shrink-0 flex items-center justify-center mt-0.5 transition"
-                                            :class="form.extrasIds.includes(extra.id) ? 'bg-[#d4af37] border-[#d4af37] text-black font-bold text-xs' : 'border-white/25 text-transparent'">
-                                            ✓
-                                        </div>
+                                        <div class="w-5 h-5 rounded-md border flex-shrink-0 flex items-center justify-center mt-0.5"
+                                            :class="form.extrasIds.includes(extra.id) ? 'bg-[#d4af37] border-[#d4af37] text-black font-bold text-xs' : 'border-white/25 text-transparent'">✓</div>
                                         <div>
                                             <p class="text-xs sm:text-sm font-semibold text-white" x-text="extra.name"></p>
-                                            <p class="text-[11px] text-zinc-400 mt-0.5 leading-snug" x-text="extra.desc"></p>
+                                            <p class="text-[11px] text-zinc-400 mt-0.5" x-text="extra.desc"></p>
                                         </div>
                                     </div>
-                                    <div class="text-right flex-shrink-0">
-                                        <span class="text-xs sm:text-sm font-bold"
-                                            :class="form.planId === 'empresarial' && extra.includedInB2B ? 'text-sky-400' : 'text-[#ebd07f]'"
-                                            x-text="form.planId === 'empresarial' && extra.includedInB2B ? 'Incluido' : '+$' + extra.price"></span>
-                                    </div>
+                                    <span class="text-xs sm:text-sm font-bold flex-shrink-0"
+                                        :class="form.planId === 'empresarial' && extra.includedInB2B ? 'text-sky-400' : 'text-[#ebd07f]'"
+                                        x-text="form.planId === 'empresarial' && extra.includedInB2B ? 'Incluido' : '+$' + extra.price"></span>
                                 </button>
                             </template>
                         </div>
 
-                        <div class="pt-3 flex justify-between items-center">
+                        <div class="pt-2 flex justify-between items-center">
                             <button type="button" @click="step = 2" class="text-xs text-zinc-400 hover:text-white uppercase tracking-widest">← Atrás</button>
                             <button type="button" @click="step = 4" class="gold-btn px-7 py-3 rounded-full text-xs font-bold uppercase tracking-widest transition">
-                                Último paso: Contacto →
+                                Último paso: Mandar a Hacer →
                             </button>
                         </div>
                     </div>
 
-                    <!-- PASO 4: CONTACTO Y ENVÍO -->
-                    <div x-show="!submitted && step === 4" style="display:none;" class="space-y-6 fade-in">
+                    <!-- PASO 4: ENVÍO A PRODUCCIÓN + WHATSAPP -->
+                    <div x-show="!submitted && step === 4" style="display:none;" class="space-y-5 fade-in">
                         <div>
-                            <h3 class="font-serif-elegant text-lg text-white font-semibold mb-1">Paso 4 · Recibe tu propuesta por WhatsApp</h3>
-                            <p class="text-xs text-zinc-400">Guardamos tu configuración en nuestro sistema y abrimos tu WhatsApp con el resumen exacto.</p>
+                            <h2 class="font-serif-elegant text-lg text-white font-semibold">Paso 4 · ¡Me encanta! Mandar a producir</h2>
+                            <p class="text-xs text-zinc-400 mt-0.5">No pagas nada aquí. Enviamos tu diseño directo a nuestro equipo y abrimos tu WhatsApp para afinar los últimos detalles.</p>
                         </div>
 
                         <div class="grid sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Tu nombre completo *</label>
+                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Tu nombre *</label>
                                 <input type="text" x-model="form.nombre" required placeholder="Ej. Mariana López"
                                     class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
                             </div>
                             <div>
-                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Tu WhatsApp (10 dígitos) *</label>
+                                <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Tu WhatsApp (10 dígitos) *</label>
                                 <input type="tel" x-model="form.whatsapp" required placeholder="Ej. 55 1234 5678"
                                     class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Detalles extra, temática o dudas (opcional)</label>
-                            <textarea x-model="form.detalles" rows="3" placeholder="Ej. Queremos tonos negro y dorado, código formal y entrega para la próxima semana..."
+                            <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Detalles extra (opcional)</label>
+                            <textarea x-model="form.detalles" rows="2" placeholder="Ej. Quiero agregar foto de portada, lluvia de sobres y lista de 120 invitados..."
                                 class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none resize-none"></textarea>
                         </div>
 
-                        <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-4 text-xs text-emerald-200 flex items-start gap-3">
-                            <span class="text-base">🔒</span>
-                            <p><strong>Cero pagos en línea:</strong> Esta página es 100% catálogo y cotizador seguro. Nunca te pediremos datos bancarios ni tarjetas aquí.</p>
+                        <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3.5 text-xs text-emerald-200 flex items-center gap-3">
+                            <span>🔒</span>
+                            <p><strong>100% Seguro:</strong> Sin cobros ni tarjetas en esta web. Confirmas todo directamente en WhatsApp.</p>
                         </div>
 
                         <p x-show="formError" style="display:none;" class="text-xs text-red-400 font-medium" x-text="formError"></p>
@@ -860,204 +716,179 @@
                         <div class="pt-2 flex flex-col sm:flex-row justify-between items-center gap-4">
                             <button type="button" @click="step = 3" class="text-xs text-zinc-400 hover:text-white uppercase tracking-widest">← Atrás</button>
                             <button type="button" @click="submitForm()" :disabled="sending"
-                                class="w-full sm:w-auto gold-btn px-9 py-4 rounded-full text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#d4af37]/20 transition disabled:opacity-50">
-                                <span x-show="!sending">Enviar Configuración a WhatsApp →</span>
-                                <span x-show="sending" style="display:none;">Guardando tu cotización...</span>
+                                class="w-full sm:w-auto gold-btn px-8 py-4 rounded-full text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#d4af37]/25 transition disabled:opacity-50">
+                                <span x-show="!sending">Mandar a Hacer por WhatsApp →</span>
+                                <span x-show="sending" style="display:none;">Preparando tu diseño...</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- PANTALLA DE ÉXITO -->
+                    <!-- ÉXITO -->
                     <div x-show="submitted" style="display:none;" class="text-center py-8 fade-in">
                         <div class="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 flex items-center justify-center text-3xl mx-auto mb-5">✓</div>
-                        <h3 class="font-classic text-2xl sm:text-3xl font-bold text-white mb-3">¡Tu Configuración Quedó Guardada!</h3>
-                        <p class="text-zinc-400 text-sm max-w-md mx-auto mb-7">Toca el botón de abajo para abrir WhatsApp con todo tu desglose listo y recibir atención inmediata.</p>
-                        <a :href="waLink" target="_blank" class="inline-flex items-center justify-center gap-2 gold-btn px-9 py-4 rounded-full text-xs font-bold uppercase tracking-[0.18em] shadow-lg transition">
-                            <span>Abrir WhatsApp con mi Resumen →</span>
+                        <h3 class="font-classic text-2xl sm:text-3xl font-bold text-white mb-2">¡Diseño Enviado a Producción!</h3>
+                        <p class="text-zinc-400 text-sm max-w-md mx-auto mb-7">Tu borrador ya quedó guardado en nuestro sistema. Toca el botón de abajo para abrir WhatsApp con todo tu desglose listo.</p>
+                        <a :href="waLink" target="_blank" class="inline-flex items-center justify-center gold-btn px-9 py-4 rounded-full text-xs font-bold uppercase tracking-[0.18em] shadow-lg transition">
+                            Abrir WhatsApp con mi Diseño →
                         </a>
                         <div class="mt-6">
-                            <button @click="resetForm()" class="text-xs text-zinc-500 hover:text-[#ebd07f] uppercase tracking-widest">Armar otra invitación</button>
+                            <button @click="resetForm()" class="text-xs text-zinc-500 hover:text-[#ebd07f] uppercase tracking-widest">Crear otra invitación</button>
                         </div>
-                    </div>
-                </div>
-
-                <!-- Columna derecha: Ticket en Vivo con Total Calculado -->
-                <div class="lg:col-span-4 glass-card rounded-3xl p-6 border-[#d4af37]/30 sticky top-24">
-                    <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
-                        <div>
-                            <p class="text-[10px] uppercase tracking-[0.25em] text-[#ebd07f]">Cotización en Vivo</p>
-                            <h4 class="font-serif-elegant text-base font-bold text-white mt-0.5">Tu Invitación</h4>
-                        </div>
-                        <span class="w-8 h-8 rounded-full border border-[#d4af37]/50 flex items-center justify-center font-serif-elegant text-xs gold-text font-bold">IP</span>
-                    </div>
-
-                    <!-- Desglose -->
-                    <div class="space-y-2.5 text-xs">
-                        <div class="flex justify-between gap-2 pb-2 border-b border-white/5">
-                            <span class="text-zinc-300 font-medium" x-text="planMeta().label"></span>
-                            <span class="text-white font-semibold" x-text="(form.planId === 'empresarial' ? 'Desde ' : '') + '$' + planMeta().price.toLocaleString('es-MX')"></span>
-                        </div>
-
-                        <template x-for="extra in selectedExtrasList()" :key="extra.id">
-                            <div class="flex justify-between gap-2 text-[11px]">
-                                <span class="text-zinc-400" x-text="'+ ' + extra.short"></span>
-                                <span class="text-[#ebd07f]" x-text="form.planId === 'empresarial' && extra.includedInB2B ? 'Incluido' : '+$' + extra.price"></span>
-                            </div>
-                        </template>
-
-                        <div x-show="comboDiscount() > 0" style="display:none;" class="flex justify-between gap-2 text-[11px] text-emerald-400 font-semibold pt-1">
-                            <span>Ahorro Combo VIP Tech</span>
-                            <span x-text="'-$' + comboDiscount()"></span>
-                        </div>
-                    </div>
-
-                    <!-- Total en grande -->
-                    <div class="my-5 p-4 rounded-2xl bg-black/50 border border-[#d4af37]/30 flex items-baseline justify-between">
-                        <span class="text-[11px] uppercase tracking-widest text-zinc-400">Total estimado</span>
-                        <div class="text-right">
-                            <span class="text-[10px] text-zinc-400 mr-1" x-show="form.planId === 'empresarial'">Desde</span>
-                            <span class="font-serif-elegant text-2xl font-bold gold-text" x-text="'$' + totalEstimado().toLocaleString('es-MX')"></span>
-                            <span class="text-[10px] text-zinc-400 ml-1">MXN</span>
-                        </div>
-                    </div>
-
-                    <!-- Ficha técnica rápida -->
-                    <div class="space-y-2 text-[11px] text-zinc-400 border-t border-white/10 pt-4">
-                        <div class="flex justify-between"><span>Evento:</span><span class="text-zinc-200" x-text="form.tipo + ' · ' + form.invitados"></span></div>
-                        <div class="flex justify-between"><span>Paleta:</span><span class="text-zinc-200 text-right" x-text="form.paleta"></span></div>
-                        <div class="flex justify-between"><span>Estilo:</span><span class="text-zinc-200 text-right" x-text="form.estilo"></span></div>
-                        <div class="flex justify-between"><span>Música:</span><span class="text-zinc-200" x-text="form.musica === 'Sí' ? 'Incluida' : 'Silenciosa'"></span></div>
-                    </div>
-
-                    <div class="mt-5 pt-4 border-t border-white/10 text-[11px] text-zinc-400 flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                        <span>Sin cobros aquí · Confirmas por WhatsApp</span>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Footer -->
-    <footer class="bg-[#050507] border-t border-white/10 py-12">
-        <div class="max-w-7xl mx-auto px-4 text-center">
-            <span class="font-serif-elegant font-bold text-lg tracking-[0.25em] text-white">INVI<span class="gold-text">PREMIUM</span></span>
-            <p class="text-zinc-500 text-xs max-w-md mx-auto mt-3 mb-6">Invitaciones Web Interactivas, Pases QR y Control de Acceso para Eventos Sociales y Empresariales.</p>
-            <div class="flex justify-center gap-6 text-xs text-zinc-400 mb-6">
-                <a href="https://www.instagram.com/invipremium/" target="_blank" class="hover:text-[#ebd07f] transition">Instagram</a>
-                <a href="https://www.tiktok.com/@invipremium" target="_blank" class="hover:text-[#ebd07f] transition">TikTok</a>
-                <a href="https://wa.me/525573555753" target="_blank" class="hover:text-[#ebd07f] transition">WhatsApp</a>
+    <!-- PAQUETES (ESTRATEGIA CENTRO EN $680 + BLOQUE B2B) -->
+    <section id="paquetes" class="py-20 bg-[#070709] border-b border-white/5">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-2xl mx-auto mb-14">
+                <p class="text-[11px] uppercase tracking-[0.3em] text-[#ebd07f] font-semibold mb-2">Inversión Transparente</p>
+                <h2 class="font-classic text-3xl sm:text-4xl font-bold text-white mb-3">Paquetes para cada evento</h2>
+                <p class="text-zinc-400 text-sm">Elige cualquier paquete y se cargará en automático en el creador de arriba.</p>
             </div>
-            <p class="text-[10px] text-zinc-600 uppercase tracking-[0.2em]">© 2027 INVIPREMIUM · Todos los derechos reservados</p>
+
+            <div class="grid lg:grid-cols-3 gap-7 items-stretch">
+                <!-- Esencial $430 -->
+                <div class="glass-card rounded-3xl p-7 flex flex-col justify-between">
+                    <div>
+                        <p class="text-[11px] uppercase tracking-[0.25em] text-zinc-400 font-semibold">Esencial</p>
+                        <div class="mt-2 flex items-baseline gap-1">
+                            <span class="font-serif-elegant text-4xl font-bold text-white">$430</span>
+                            <span class="text-xs text-zinc-400">MXN</span>
+                        </div>
+                        <p class="text-xs text-zinc-400 mt-2 pb-4 border-b border-white/10">Práctica y limpia para eventos íntimos.</p>
+                        <ul class="mt-4 space-y-2.5 text-xs text-zinc-300">
+                            <li><span class="text-[#ebd07f]">✓</span> Plantilla web elegante</li>
+                            <li><span class="text-[#ebd07f]">✓</span> Cuenta regresiva e itinerario</li>
+                            <li><span class="text-[#ebd07f]">✓</span> Mapa en un toque (Maps / Waze)</li>
+                            <li><span class="text-[#ebd07f]">✓</span> Confirmación directa a WhatsApp</li>
+                        </ul>
+                    </div>
+                    <button @click="selectPlan('esencial')" class="mt-7 w-full py-3 rounded-full border border-white/20 hover:border-[#d4af37] text-xs font-bold uppercase tracking-widest transition">Usar Esencial</button>
+                </div>
+
+                <!-- Completa $680 (CENTRO) -->
+                <div class="relative rounded-3xl p-8 bg-gradient-to-b from-[#1a150c] to-[#0c0b0f] border-2 border-[#d4af37] shadow-2xl shadow-[#d4af37]/15 flex flex-col justify-between lg:-my-3">
+                    <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 gold-btn px-4 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] whitespace-nowrap">
+                        ★ Más Elegida · Todo Incluido
+                    </div>
+                    <div>
+                        <p class="text-[11px] uppercase tracking-[0.25em] text-[#ebd07f] font-semibold">Invipremium Completa</p>
+                        <div class="mt-2 flex items-baseline gap-1">
+                            <span class="font-serif-elegant text-5xl font-bold gold-text">$680</span>
+                            <span class="text-xs text-zinc-300">MXN</span>
+                        </div>
+                        <p class="text-xs text-zinc-300 mt-2 pb-4 border-b border-[#d4af37]/25">Diseño 100% personalizado a tu temática con música y galería.</p>
+                        <ul class="mt-4 space-y-2.5 text-xs text-zinc-100">
+                            <li><span class="text-[#ebd07f]">✓</span> <strong>Diseño a la medida</strong> (Constelaciones, Princesas, Boda...)</li>
+                            <li><span class="text-[#ebd07f]">✓</span> Música de fondo y galería de fotos</li>
+                            <li><span class="text-[#ebd07f]">✓</span> Cuenta regresiva, itinerario y Google Maps</li>
+                            <li><span class="text-[#ebd07f]">✓</span> Dress code, padres/padrinos y mesa de regalos</li>
+                            <li><span class="text-[#ebd07f]">✓</span> Confirmación organizada a WhatsApp</li>
+                        </ul>
+                    </div>
+                    <button @click="selectPlan('completa')" class="mt-7 w-full py-3.5 rounded-full gold-btn text-xs font-bold uppercase tracking-widest transition">Crear con Completa ($680)</button>
+                </div>
+
+                <!-- VIP Tech $1,590 -->
+                <div class="glass-card rounded-3xl p-7 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center">
+                            <p class="text-[11px] uppercase tracking-[0.25em] text-[#ebd07f] font-semibold">VIP Tecnológico</p>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold">-$170</span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1">
+                            <span class="font-serif-elegant text-4xl font-bold text-white">$1,590</span>
+                            <span class="text-xs text-zinc-400">MXN</span>
+                        </div>
+                        <p class="text-xs text-zinc-400 mt-2 pb-4 border-b border-white/10">Control total anti-colados para eventos importantes.</p>
+                        <ul class="mt-4 space-y-2.5 text-xs text-zinc-300">
+                            <li><span class="text-[#ebd07f]">✓</span> <strong>Todo lo del plan Completa ($680)</strong></li>
+                            <li><span class="text-[#ebd07f]">✓</span> Lista automática en <strong>Google Sheets</strong></li>
+                            <li><span class="text-[#ebd07f]">✓</span> <strong>Pases QR únicos ilimitados</strong> y mesas</li>
+                            <li><span class="text-[#ebd07f]">✓</span> <strong>Escáner QR en puerta</strong> + <strong>Álbum QR</strong></li>
+                        </ul>
+                    </div>
+                    <button @click="selectPlan('vip')" class="mt-7 w-full py-3 rounded-full border border-[#d4af37]/60 hover:bg-[#d4af37]/15 text-xs font-bold uppercase tracking-widest text-[#ebd07f] transition">Usar VIP Total</button>
+                </div>
+            </div>
+
+            <!-- Bloque Empresarial -->
+            <div class="mt-10 glass-card rounded-3xl p-7 border-white/15 bg-gradient-to-r from-[#0e1118] via-[#0c0d12] to-[#0e1118] flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                <div class="max-w-2xl">
+                    <p class="text-[10px] uppercase tracking-[0.25em] text-sky-400 font-bold mb-1">● División Corporativa & B2B</p>
+                    <h3 class="font-classic text-2xl font-bold text-white mb-1">Congresos, Cenas Empresariales y Lanzamientos</h3>
+                    <p class="text-xs sm:text-sm text-zinc-400">Portal con identidad de marca, registro de empresa/puesto, gafetes QR masivos, check-in en 1 segundo y dashboard exportable.</p>
+                </div>
+                <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-3 flex-shrink-0 w-full lg:w-auto">
+                    <div><span class="text-xs text-zinc-400">Desde </span><span class="font-serif-elegant text-3xl font-bold text-white">$2,900</span><span class="text-xs text-zinc-400"> MXN</span></div>
+                    <button @click="selectPlan('empresarial')" class="w-full sm:w-auto px-7 py-3 rounded-full bg-white text-black hover:bg-[#ebd07f] text-xs font-bold uppercase tracking-widest transition">Configurar Empresarial</button>
+                </div>
+            </div>
         </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-[#050507] py-10 text-center">
+        <span class="font-serif-elegant font-bold text-base tracking-[0.25em] text-white">INVI<span class="gold-text">PREMIUM</span></span>
+        <div class="flex justify-center gap-6 text-xs text-zinc-400 my-4">
+            <a href="https://www.instagram.com/invipremium/" target="_blank" class="hover:text-[#ebd07f]">Instagram</a>
+            <a href="https://www.tiktok.com/@invipremium" target="_blank" class="hover:text-[#ebd07f]">TikTok</a>
+            <a href="https://wa.me/525573555753" target="_blank" class="hover:text-[#ebd07f]">WhatsApp</a>
+        </div>
+        <p class="text-[10px] text-zinc-600 uppercase tracking-[0.2em]">© 2027 INVIPREMIUM</p>
     </footer>
 
-    <!-- Botón flotante WhatsApp -->
-    <a href="https://wa.me/525573555753?text=Hola%20Invipremium%2C%20quiero%20informaci%C3%B3n%20sobre%20sus%20paquetes" target="_blank"
-       class="fixed bottom-5 right-5 z-50 flex items-center gap-2 bg-[#111116] hover:bg-[#1a1a22] border border-[#d4af37]/60 text-white px-4 py-3 rounded-full shadow-2xl shadow-black/80 transition">
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span class="text-xs font-semibold tracking-wide">WhatsApp</span>
-    </a>
-
     <script>
-        function invipremiumApp() {
+        function creadorApp() {
             return {
-                mobileMenu: false,
-                activeTab: 'boda',
-                scanState: 'idle',
                 step: 1,
+                previewMode: 'invitacion',
+                scanState: 'idle',
                 sending: false,
                 submitted: false,
                 formError: '',
                 waLink: 'https://wa.me/525573555753',
 
-                paletas: [
-                    { name: 'Obsidiana & Oro Champaña', desc: 'Lujo nocturno, firma Invipremium', c1: '#0a0a0c', c2: '#d4af37' },
-                    { name: 'Blanco Perlado & Dorado', desc: 'Clásico para bodas y galas', c1: '#f8f5ef', c2: '#c4973b' },
-                    { name: 'Rose Gold & Marfil', desc: 'Delicado y moderno para XV años', c1: '#fff5f7', c2: '#b76e79' },
-                    { name: 'Azul Ejecutivo & Plata', desc: 'Congresos y eventos corporativos', c1: '#0f172a', c2: '#94a3b8' },
-                    { name: 'Verde Esmeralda & Oro', desc: 'Elegancia botánica y haciendas', c1: '#064e3b', c2: '#d4af37' },
-                    { name: 'Personalizada', desc: 'Adaptamos los colores de tu evento', c1: '#27272a', c2: '#ebd07f' }
+                temas: [
+                    { id: 'constelaciones', name: 'Constelaciones / Galaxia', desc: 'Cielo estrellado y oro', icon: '✨', bg: '#050816', card: 'rgba(99,102,241,0.12)', text: '#eef2ff', accent: '#ebd07f', btnText: '#050816', stars: true, titleClass: 'font-serif-elegant text-3xl' },
+                    { id: 'princesas', name: 'Princesas / Cuento de Hadas', desc: 'Mágico, brillo y destellos', icon: '👑', bg: '#261024', card: 'rgba(244,114,182,0.13)', text: '#fdf2f8', accent: '#f3d082', btnText: '#261024', stars: true, titleClass: 'font-cursive text-5xl font-normal' },
+                    { id: 'obsidiana', name: 'Boda Obsidiana & Oro', desc: 'Lujo nocturno editorial', icon: '◆', bg: '#08080b', card: 'rgba(255,255,255,0.05)', text: '#f4f4f5', accent: '#d4af37', btnText: '#08080b', stars: false, titleClass: 'font-classic text-3xl' },
+                    { id: 'rosegold', name: 'XV Rose Gold & Marfil', desc: 'Delicado y moderno', icon: '🌸', bg: '#fff5f7', card: 'rgba(255,255,255,0.9)', text: '#27272a', accent: '#b76e79', btnText: '#ffffff', stars: false, titleClass: 'font-cursive text-5xl font-normal' },
+                    { id: 'jardin', name: 'Jardín Botánico', desc: 'Esmeralda y haciendas', icon: '🌿', bg: '#071b14', card: 'rgba(16,185,129,0.10)', text: '#ecfdf5', accent: '#d4af37', btnText: '#071b14', stars: false, titleClass: 'font-classic text-3xl' },
+                    { id: 'perlado', name: 'Blanco Perlado & Oro', desc: 'Clásico y elegante', icon: '🕊️', bg: '#faf7f2', card: '#ffffff', text: '#1c1917', accent: '#b5872a', btnText: '#ffffff', stars: false, titleClass: 'font-serif-elegant text-2xl' },
+                    { id: 'corp', name: 'Corporativo Tech 2027', desc: 'Congresos y galas B2B', icon: '⚡', bg: '#0b1120', card: 'rgba(56,189,248,0.09)', text: '#f8fafc', accent: '#38bdf8', btnText: '#0b1120', stars: false, titleClass: 'font-serif-elegant text-2xl tracking-wider' },
+                    { id: 'personalizada', name: 'Otra Idea / A la Medida', desc: 'Cuéntanos tu temática', icon: '🎨', bg: '#0d0c12', card: 'rgba(212,175,55,0.10)', text: '#f4f4f5', accent: '#ebd07f', btnText: '#0d0c12', stars: true, titleClass: 'font-classic text-3xl' }
                 ],
 
                 seccionesDisponibles: [
-                    'Cuenta regresiva',
-                    'Itinerario / Horarios',
-                    'Ubicación Maps y Waze',
-                    'Código de vestimenta',
-                    'Padres y Padrinos',
-                    'Mesa de regalos / Sobres',
-                    'Galería de fotos',
-                    'Avisos importantes / No niños'
+                    'Cuenta regresiva', 'Itinerario', 'Google Maps / Waze',
+                    'Dress Code', 'Padres y Padrinos', 'Mesa de regalos',
+                    'Galería de fotos', 'Avisos / No niños'
                 ],
 
                 extrasCatalogo: [
-                    {
-                        id: 'sheets',
-                        short: 'Confirmación en Google Sheets',
-                        name: 'Confirmación automática en Google Sheets',
-                        desc: 'Tus invitados confirman en 2 segundos y tu lista se actualiza sola en tiempo real.',
-                        price: 190,
-                        isCoreVip: true,
-                        includedInB2B: true
-                    },
-                    {
-                        id: 'qr_pases',
-                        short: 'Pases QR únicos y mesas',
-                        name: 'Pases con QR único ilimitados + Mesas',
-                        desc: 'Ligas personalizadas por familia o asistente con código QR, mesa y número exacto de boletos.',
-                        price: 350,
-                        isCoreVip: true,
-                        includedInB2B: true
-                    },
-                    {
-                        id: 'escaner',
-                        short: 'Escáner QR anti-colados',
-                        name: 'Escáner QR de acceso en puerta (Anti-colados)',
-                        desc: 'Valida entradas en 1 segundo desde cualquier celular y bloquea automáticamente pases repetidos.',
-                        price: 320,
-                        isCoreVip: true,
-                        includedInB2B: true
-                    },
-                    {
-                        id: 'album_qr',
-                        short: 'Álbum de fotos QR en mesas',
-                        name: 'Álbum de fotos QR para mesas',
-                        desc: 'Código QR imprimible para que tus invitados suban las fotos del evento directo a tu nube.',
-                        price: 220,
-                        isCoreVip: true,
-                        includedInB2B: false
-                    },
-                    {
-                        id: 'bilingue',
-                        short: 'Versión Bilingüe (ES/EN)',
-                        name: 'Versión Bilingüe (Español / Inglés)',
-                        desc: 'Botón integrado para que invitados internacionales vean toda la invitación en inglés.',
-                        price: 150,
-                        isCoreVip: false,
-                        includedInB2B: false
-                    }
+                    { id: 'sheets', short: 'Confirmación en Google Sheets', name: 'Confirmación automática en Google Sheets', desc: 'Tu lista se arma sola en tiempo real.', price: 190, includedInB2B: true },
+                    { id: 'qr_pases', short: 'Pases QR únicos y mesas', name: 'Pases QR únicos ilimitados + Mesas', desc: 'Link personal por familia con QR y # de boletos.', price: 350, includedInB2B: true },
+                    { id: 'escaner', short: 'Escáner QR anti-colados', name: 'Escáner QR en puerta (Anti-colados)', desc: 'Valida en 1 seg y bloquea pases repetidos.', price: 320, includedInB2B: true },
+                    { id: 'album_qr', short: 'Álbum de fotos QR', name: 'Álbum de fotos QR para mesas', desc: 'Tus invitados escanean y suben fotos a tu nube.', price: 220, includedInB2B: false },
+                    { id: 'bilingue', short: 'Versión Bilingüe ES/EN', name: 'Versión Bilingüe (Español / Inglés)', desc: 'Cambio de idioma en toda la invitación.', price: 150, includedInB2B: false }
                 ],
 
                 form: {
-                    planId: 'completa', // Foco por defecto en $680 MXN
-                    tipo: 'Boda',
+                    planId: 'completa',
+                    tipo: 'XV Años',
                     festejado: '',
                     fecha: '',
-                    invitados: '80 a 180',
                     ciudad: '',
-                    paleta: 'Obsidiana & Oro Champaña',
-                    estilo: 'Minimalista de Lujo',
+                    invitados: '80 a 180 personas',
+                    temaId: 'constelaciones',
+                    ideaCustom: '',
                     musica: 'Sí',
                     cancion: '',
-                    secciones: [
-                        'Cuenta regresiva',
-                        'Itinerario / Horarios',
-                        'Ubicación Maps y Waze',
-                        'Código de vestimenta',
-                        'Mesa de regalos / Sobres',
-                        'Galería de fotos'
-                    ],
+                    secciones: ['Cuenta regresiva', 'Itinerario', 'Google Maps / Waze', 'Dress Code', 'Mesa de regalos', 'Galería de fotos'],
                     extrasIds: [],
                     nombre: '',
                     whatsapp: '',
@@ -1073,25 +904,19 @@
                     });
                 },
 
-                setTab(tab) {
-                    this.activeTab = tab;
-                    this.scanState = 'idle';
+                currentTheme() {
+                    return this.temas.find((t) => t.id === this.form.temaId) || this.temas[0];
+                },
+
+                defaultTitle() {
+                    const map = { 'XV Años': 'Valeria', 'Boda': 'Ana & Luis', 'Corporativo': 'VÉRTICE 2027', 'Infantil': 'Sofía · 6 Años' };
+                    return map[this.form.tipo] || 'Tu Celebración';
                 },
 
                 simularEscaneo() {
                     if (this.scanState === 'idle') this.scanState = 'valid';
                     else if (this.scanState === 'valid') this.scanState = 'used';
                     else this.scanState = 'idle';
-                },
-
-                currentGuest() {
-                    const guests = {
-                        boda: { name: 'Sr. Carlos Mendieta', zone: 'Mesa 12 · 2 Lugares' },
-                        xv: { name: 'Sofía Hernández', zone: 'Zona Lounge A · 2 Accesos' },
-                        corp: { name: 'Ing. Roberto Gómez', zone: 'VIP Executive Pass · Grupo Apex' },
-                        oro: { name: 'Familia Robles', zone: 'Mesa 8 · Acceso Confirmado' }
-                    };
-                    return guests[this.activeTab];
                 },
 
                 planMeta() {
@@ -1107,19 +932,14 @@
                     this.form.planId = planId;
                     if (planId === 'esencial') {
                         this.form.musica = 'No';
-                        this.form.secciones = ['Cuenta regresiva', 'Itinerario / Horarios', 'Ubicación Maps y Waze'];
+                        this.form.secciones = ['Cuenta regresiva', 'Itinerario', 'Google Maps / Waze'];
                     } else if (planId === 'completa') {
                         this.form.musica = 'Sí';
-                        this.form.secciones = [
-                            'Cuenta regresiva', 'Itinerario / Horarios', 'Ubicación Maps y Waze',
-                            'Código de vestimenta', 'Mesa de regalos / Sobres', 'Galería de fotos'
-                        ];
+                        this.form.secciones = ['Cuenta regresiva', 'Itinerario', 'Google Maps / Waze', 'Dress Code', 'Mesa de regalos', 'Galería de fotos'];
                     } else if (planId === 'empresarial') {
                         this.form.tipo = 'Corporativo';
-                        this.form.paleta = 'Azul Ejecutivo & Plata';
-                        this.form.estilo = 'Corporativo Tech';
+                        this.form.temaId = 'corp';
                         this.form.musica = 'No';
-                        this.form.secciones = ['Cuenta regresiva', 'Itinerario / Horarios', 'Ubicación Maps y Waze', 'Código de vestimenta'];
                         this.form.extrasIds = ['sheets', 'qr_pases', 'escaner'];
                     }
                 },
@@ -1134,28 +954,23 @@
                         this.setBasePlan(choice);
                         if (choice !== 'empresarial') this.form.extrasIds = [];
                     }
-                    document.getElementById('configurador').scrollIntoView({ behavior: 'smooth' });
+                    document.getElementById('creador').scrollIntoView({ behavior: 'smooth' });
                 },
 
                 toggleSeccion(sec) {
-                    if (this.form.secciones.includes(sec)) {
-                        this.form.secciones = this.form.secciones.filter((s) => s !== sec);
-                    } else {
-                        this.form.secciones.push(sec);
-                    }
+                    this.form.secciones = this.form.secciones.includes(sec)
+                        ? this.form.secciones.filter((s) => s !== sec)
+                        : [...this.form.secciones, sec];
                 },
 
                 toggleExtra(id) {
-                    if (this.form.extrasIds.includes(id)) {
-                        this.form.extrasIds = this.form.extrasIds.filter((e) => e !== id);
-                    } else {
-                        this.form.extrasIds.push(id);
-                    }
+                    this.form.extrasIds = this.form.extrasIds.includes(id)
+                        ? this.form.extrasIds.filter((e) => e !== id)
+                        : [...this.form.extrasIds, id];
                 },
 
                 hasFullVipTech() {
-                    const core = ['sheets', 'qr_pases', 'escaner', 'album_qr'];
-                    return core.every((id) => this.form.extrasIds.includes(id));
+                    return ['sheets', 'qr_pases', 'escaner', 'album_qr'].every((id) => this.form.extrasIds.includes(id));
                 },
 
                 toggleComboVip() {
@@ -1163,9 +978,7 @@
                     if (this.hasFullVipTech()) {
                         this.form.extrasIds = this.form.extrasIds.filter((id) => !core.includes(id));
                     } else {
-                        core.forEach((id) => {
-                            if (!this.form.extrasIds.includes(id)) this.form.extrasIds.push(id);
-                        });
+                        this.form.extrasIds = [...new Set([...this.form.extrasIds, ...core])];
                     }
                 },
 
@@ -1179,28 +992,24 @@
 
                 totalEstimado() {
                     const base = this.planMeta().price;
-                    const extrasSum = this.selectedExtrasList().reduce((sum, item) => {
-                        if (this.form.planId === 'empresarial' && item.includedInB2B) return sum;
-                        return sum + item.price;
-                    }, 0);
-                    return base + extrasSum - this.comboDiscount();
+                    const extras = this.selectedExtrasList().reduce((s, x) => s + (this.form.planId === 'empresarial' && x.includedInB2B ? 0 : x.price), 0);
+                    return base + extras - this.comboDiscount();
                 },
 
                 submitForm() {
                     this.formError = '';
                     if (!this.form.nombre.trim() || !this.form.whatsapp.trim()) {
-                        this.formError = 'Escribe tu nombre y WhatsApp para enviarte tu propuesta.';
+                        this.formError = 'Escribe tu nombre y WhatsApp para mandarte tu diseño.';
                         return;
                     }
-
                     const payload = {
                         ...this.form,
                         planNombre: this.planMeta().label,
+                        temaNombre: this.currentTheme().name,
                         totalEstimado: this.totalEstimado(),
                         descuentoCombo: this.comboDiscount(),
                         extrasTech: this.selectedExtrasList().map((e) => e.short)
                     };
-
                     this.waLink = window.buildWhatsAppUrl(payload);
                     this.sending = true;
                     window.enviarCotizacion(payload);
@@ -1211,10 +1020,6 @@
                     this.step = 1;
                     this.form.nombre = '';
                     this.form.whatsapp = '';
-                    this.form.festejado = '';
-                    this.form.fecha = '';
-                    this.form.ciudad = '';
-                    this.form.cancion = '';
                     this.form.detalles = '';
                 }
             };
