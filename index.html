@@ -36,76 +36,570 @@
             .replace(/&/g, '&amp;').replace(/</g, '&lt;')
             .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-        // Genera el archivo HTML limpio (sin marca de agua) listo para publicar en GitHub
+        // Genera el archivo index.html de producción (sin marca de agua) listo para GitHub Pages
         window.generarHtmlCliente = (d) => {
             const themes = {
-                obsidiana: { bg: '#08080b', card: 'rgba(255,255,255,0.04)', text: '#f4f4f5', muted: '#a1a1aa', accent: '#d4af37', btnText: '#09090b', stars: false, fontTitle: 'Playfair Display' },
-                constelaciones: { bg: '#050816', card: 'rgba(99,102,241,0.09)', text: '#eef2ff', muted: '#a5b4fc', accent: '#e5c774', btnText: '#050816', stars: true, fontTitle: 'Cinzel' },
-                princesas: { bg: '#261024', card: 'rgba(244,114,182,0.10)', text: '#fdf2f8', muted: '#f9a8d4', accent: '#f3d082', btnText: '#261024', stars: true, fontTitle: 'Great Vibes' },
-                rosegold: { bg: '#fff5f7', card: '#ffffff', text: '#27272a', muted: '#71717a', accent: '#b76e79', btnText: '#ffffff', stars: false, fontTitle: 'Great Vibes' },
-                jardin: { bg: '#071b14', card: 'rgba(16,185,129,0.08)', text: '#ecfdf5', muted: '#a7f3d0', accent: '#d4af37', btnText: '#071b14', stars: false, fontTitle: 'Playfair Display' },
-                perlado: { bg: '#faf7f2', card: '#ffffff', text: '#1c1917', muted: '#78716c', accent: '#b5872a', btnText: '#ffffff', stars: false, fontTitle: 'Cinzel' },
-                corp: { bg: '#0b1120', card: 'rgba(56,189,248,0.07)', text: '#f8fafc', muted: '#94a3b8', accent: '#38bdf8', btnText: '#0b1120', stars: false, fontTitle: 'Cinzel' },
-                personalizada: { bg: '#0b0b10', card: 'rgba(212,175,55,0.08)', text: '#f4f4f5', muted: '#a1a1aa', accent: '#ebd07f', btnText: '#0b0b10', stars: false, fontTitle: 'Playfair Display' }
+                obsidiana: { bg: '#08080b', bg2: '#111116', card: 'rgba(255,255,255,0.04)', text: '#f4f4f5', muted: '#a1a1aa', accent: '#d4af37', btnText: '#09090b', stars: false, fontTitle: 'Playfair Display' },
+                constelaciones: { bg: '#050816', bg2: '#0b1029', card: 'rgba(99,102,241,0.10)', text: '#eef2ff', muted: '#a5b4fc', accent: '#ebd07f', btnText: '#050816', stars: true, fontTitle: 'Cinzel' },
+                princesas: { bg: '#220d20', bg2: '#351432', card: 'rgba(244,114,182,0.11)', text: '#fdf2f8', muted: '#f9a8d4', accent: '#f3d082', btnText: '#220d20', stars: true, fontTitle: 'Great Vibes' },
+                rosegold: { bg: '#fff5f7', bg2: '#fdeef2', card: '#ffffff', text: '#27272a', muted: '#71717a', accent: '#b76e79', btnText: '#ffffff', stars: false, fontTitle: 'Great Vibes' },
+                jardin: { bg: '#071b14', bg2: '#0c291f', card: 'rgba(16,185,129,0.09)', text: '#ecfdf5', muted: '#a7f3d0', accent: '#d4af37', btnText: '#071b14', stars: false, fontTitle: 'Playfair Display' },
+                perlado: { bg: '#faf7f2', bg2: '#f3ede2', card: '#ffffff', text: '#1c1917', muted: '#78716c', accent: '#b5872a', btnText: '#ffffff', stars: false, fontTitle: 'Cinzel' },
+                corp: { bg: '#0b1120', bg2: '#111b33', card: 'rgba(56,189,248,0.08)', text: '#f8fafc', muted: '#94a3b8', accent: '#38bdf8', btnText: '#0b1120', stars: false, fontTitle: 'Cinzel' },
+                personalizada: { bg: '#0b0b10', bg2: '#14131c', card: 'rgba(212,175,55,0.08)', text: '#f4f4f5', muted: '#a1a1aa', accent: '#ebd07f', btnText: '#0b0b10', stars: true, fontTitle: 'Playfair Display' }
             };
+
             const t = themes[d.temaId] || themes.obsidiana;
-            const titulo = esc(d.festejado || (d.tipo === 'XV Años' ? 'Valeria' : 'Nuestro Evento'));
-            const fecha = esc(d.fecha || 'Próximamente 2027');
-            const lugar = esc(d.ciudad || 'Sede por confirmar');
-            const tipo = esc(d.tipo);
-            const slug = (d.festejado || d.nombre || 'evento').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-            const seccionesHtml = (d.secciones || []).map((s) =>
-                `<div style="padding:18px;border-radius:16px;background:${t.card};border:1px solid ${t.accent}33;margin-bottom:14px;text-align:center;">
-                    <p style="font-size:10px;letter-spacing:0.25em;text-transform:uppercase;color:${t.accent};font-weight:700;margin:0 0 6px;">${esc(s)}</p>
-                    <p style="font-size:13px;color:${t.muted};margin:0;">Información personalizada lista para editar con los datos definitivos de ${titulo}.</p>
-                </div>`
-            ).join('\n');
+            const isCorp = d.planId === 'empresarial' || d.tipo === 'Corporativo';
+            const titulo = d.festejado || (d.tipo === 'XV Años' ? 'Valeria' : (isCorp ? 'VÉRTICE 2027' : 'Nuestro Evento'));
+            const rawPhone = String(d.whatsapp || window.WHATSAPP_NUMBER).replace(/\D/g, '');
+            const waPhone = rawPhone.length === 10 ? '52' + rawPhone : (rawPhone || window.WHATSAPP_NUMBER);
+            const lugarTexto = d.ciudad || 'Sede por confirmar';
+            const slug = String(d.festejado || d.nombre || 'evento')
+                .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'evento';
 
-            const hasQr = (d.extrasIds || []).includes('qr_pases') || d.planId === 'empresarial';
-            const qrBlock = hasQr ? `
-                <div style="margin-top:24px;padding:24px;border-radius:20px;background:${t.card};border:1px solid ${t.accent}55;text-align:center;">
-                    <p style="font-size:10px;letter-spacing:0.28em;text-transform:uppercase;color:${t.accent};font-weight:700;margin:0 0 8px;">Pase de Acceso QR</p>
-                    <p style="font-size:18px;font-weight:700;margin:0 0 12px;">Invitado Especial · Mesa Asignada</p>
-                    <div style="background:#fff;padding:12px;border-radius:14px;display:inline-block;">
-                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent('INVIPREMIUM-' + slug)}" alt="QR" width="150" height="150" style="display:block;">
-                    </div>
-                    <p style="font-size:11px;color:${t.muted};margin:10px 0 0;">Presenta este código en recepción para acceso inmediato.</p>
-                </div>` : '';
+            const configObj = {
+                slug: slug,
+                tipo: d.tipo || 'Celebración',
+                titulo: titulo,
+                subtitulo: isCorp ? 'Acceso Oficial Corporativo' : (d.tipo === 'Boda' ? '¡Nos casamos!' : 'Te invitamos a celebrar'),
+                fechaTexto: d.fecha || 'Próximamente 2027',
+                horaEvento: isCorp ? '09:00 hrs' : '18:00 hrs',
+                lugar: lugarTexto,
+                direccion: lugarTexto,
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lugarTexto),
+                wazeUrl: 'https://waze.com/ul?q=' + encodeURIComponent(lugarTexto),
+                whatsappConfirmacion: waPhone,
+                sheetsWebhookUrl: '', // Pega aquí tu Web App URL de Google Apps Script si activaron Sheets
+                albumUrl: '', // Pega aquí tu enlace de Google Drive / Fotos para el Álbum QR
+                musicaActiva: d.musica === 'Sí',
+                musicaNombre: d.cancion || 'Música del evento',
+                musicaAudioUrl: '', // Pega aquí ./musica.mp3 o enlace directo MP3
+                bilingue: (d.extrasIds || []).includes('bilingue'),
+                tieneQr: (d.extrasIds || []).includes('qr_pases') || d.planId === 'empresarial',
+                tieneSheets: (d.extrasIds || []).includes('sheets') || d.planId === 'empresarial',
+                tieneAlbumQr: (d.extrasIds || []).includes('album_qr'),
+                secciones: d.secciones || [],
+                dressCode: isCorp ? 'Business Formal' : 'Etiqueta Formal',
+                dressCodeNota: isCorp ? 'Vestimenta ejecutiva formal.' : 'Te sugerimos evitar los tonos reservados para los anfitriones.',
+                padres: ['Nombre de Mamá / Anfitrión 1', 'Nombre de Papá / Anfitrión 2'],
+                padrinos: ['Nombre de Madrina', 'Nombre de Padrino'],
+                itinerario: isCorp
+                    ? [
+                        { hora: '08:30 hrs', titulo: 'Registro y Check-in QR', desc: 'Recepción y validación de acceso.' },
+                        { hora: '09:30 hrs', titulo: 'Sesión Inaugural', desc: 'Salón principal.' },
+                        { hora: '13:30 hrs', titulo: 'Networking & Comida', desc: 'Terraza ejecutiva.' }
+                    ]
+                    : [
+                        { hora: '17:00 hrs', titulo: 'Ceremonia', desc: 'El inicio de este momento tan especial.' },
+                        { hora: '18:30 hrs', titulo: 'Recepción y Cóctel', desc: 'Bienvenida en el salón principal.' },
+                        { hora: '20:00 hrs', titulo: 'Cena y Brindis', desc: 'Compartiendo la mesa con quienes más queremos.' },
+                        { hora: '21:30 hrs', titulo: 'Inicio de Fiesta', desc: 'Música y celebración toda la noche.' }
+                    ],
+                mesaRegalos: {
+                    tienda: 'Liverpool / Amazon',
+                    numeroEvento: 'Por confirmar',
+                    sobresTexto: 'Tu presencia es nuestro mejor regalo. Si deseas tener un detalle, contaremos con lluvia de sobres en recepción.'
+                },
+                avisoTexto: isCorp
+                    ? 'Te recomendamos llegar 15 minutos antes con tu código QR listo en tu celular.'
+                    : 'Agradecemos confirmar tu asistencia con anticipación para reservar tus lugares.',
+                galeria: isCorp
+                    ? [
+                        'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=600&q=80',
+                        'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=600&q=80'
+                    ]
+                    : [
+                        'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80',
+                        'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=600&q=80',
+                        'https://images.unsplash.com/photo-1469371670807-013ccf25f16a?auto=format&fit=crop&w=600&q=80',
+                        'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=600&q=80'
+                    ],
+                notasCliente: d.detalles || '',
+                ideaCustom: d.ideaCustom || ''
+            };
 
-            const starsCss = t.stars ? `background-image: radial-gradient(2px 2px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 75% 20%, ${t.accent}, transparent), radial-gradient(2px 2px at 45% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 85% 65%, #fff, transparent), radial-gradient(1.5px 1.5px at 15% 80%, ${t.accent}, transparent); background-size: 260px 260px;` : '';
+            const safeConfigJson = JSON.stringify(configObj, null, 2).replace(/</g, '\\u003c');
+            const safeTitle = esc((d.tipo || 'Evento') + ' · ' + titulo);
+            const starsCss = t.stars
+                ? `background-image: radial-gradient(2px 2px at 18% 24%, rgba(255,255,255,0.85), transparent), radial-gradient(1.5px 1.5px at 78% 18%, ${t.accent}, transparent), radial-gradient(2px 2px at 45% 68%, rgba(255,255,255,0.75), transparent), radial-gradient(1.5px 1.5px at 86% 74%, rgba(255,255,255,0.8), transparent), radial-gradient(1.5px 1.5px at 14% 82%, ${t.accent}, transparent); background-size: 240px 240px;`
+                : '';
 
             return `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${tipo} · ${titulo} | INVIPREMIUM</title>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Great+Vibes&family=Montserrat:wght@300;400;600;700&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+<title>${safeTitle} | INVIPREMIUM</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Great+Vibes&family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-  *{box-sizing:border-box;}
-  body{margin:0;font-family:'Montserrat',sans-serif;background-color:${t.bg};${starsCss}color:${t.text};min-height:100vh;display:flex;justify-content:center;padding:28px 16px;}
-  .wrap{width:100%;max-width:460px;}
-  .hero{text-align:center;padding:42px 24px;border-radius:26px;background:${t.card};border:1px solid ${t.accent}44;margin-bottom:20px;}
-  .tag{font-size:11px;letter-spacing:0.35em;text-transform:uppercase;color:${t.accent};font-weight:700;margin:0 0 12px;}
-  h1{font-family:'${t.fontTitle}',serif;font-size:${t.fontTitle === 'Great Vibes' ? '52px' : '38px'};line-height:1.12;margin:0 0 14px;color:${t.text};font-weight:700;}
-  .meta{font-size:14px;color:${t.muted};margin:6px 0;}
-  .btn{display:inline-block;margin-top:20px;background:${t.accent};color:${t.btnText};text-decoration:none;font-size:12px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;padding:15px 28px;border-radius:999px;}
-  footer{text-align:center;font-size:10px;letter-spacing:0.25em;text-transform:uppercase;color:${t.muted};opacity:0.6;margin-top:28px;}
+  :root {
+    --bg: ${t.bg};
+    --bg2: ${t.bg2};
+    --card: ${t.card};
+    --text: ${t.text};
+    --muted: ${t.muted};
+    --accent: ${t.accent};
+    --btn-text: ${t.btnText};
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: 'Montserrat', sans-serif;
+    background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+    ${starsCss}
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  #cover {
+    position: fixed; inset: 0; z-index: 100;
+    background: radial-gradient(circle at 50% 35%, var(--bg2), var(--bg));
+    ${starsCss}
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 28px; text-align: center;
+    transition: opacity 0.65s ease, visibility 0.65s ease;
+  }
+  #cover.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .cover-box {
+    max-width: 390px; width: 100%; padding: 44px 26px; border-radius: 28px;
+    background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    backdrop-filter: blur(12px); box-shadow: 0 25px 60px rgba(0,0,0,0.35);
+  }
+  .wrap { width: 100%; max-width: 500px; margin: 0 auto; padding: 26px 16px 64px; }
+  .card {
+    background: var(--card);
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+    border-radius: 24px; padding: 28px 22px; margin-bottom: 18px;
+    text-align: center; backdrop-filter: blur(10px);
+    opacity: 0; transform: translateY(16px); transition: all 0.6s ease;
+  }
+  .card.show { opacity: 1; transform: translateY(0); }
+  .tag {
+    font-size: 10px; letter-spacing: 0.34em; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin: 0 0 10px;
+  }
+  h1 {
+    font-family: '${t.fontTitle}', serif;
+    font-size: ${t.fontTitle === 'Great Vibes' ? '54px' : '40px'};
+    line-height: 1.1; margin: 6px 0 14px; font-weight: ${t.fontTitle === 'Great Vibes' ? '400' : '700'};
+    color: var(--text);
+  }
+  h2 {
+    font-family: 'Cinzel', serif; font-size: 18px; letter-spacing: 0.14em;
+    text-transform: uppercase; margin: 0 0 12px; color: var(--text);
+  }
+  .muted { color: var(--muted); font-size: 13px; line-height: 1.65; margin: 4px 0; }
+  .divider { width: 48px; height: 1px; background: var(--accent); opacity: 0.6; margin: 14px auto; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--accent); color: var(--btn-text); border: none; cursor: pointer;
+    text-decoration: none; font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
+    text-transform: uppercase; padding: 14px 26px; border-radius: 999px;
+    transition: transform 0.2s ease, filter 0.2s ease;
+  }
+  .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-outline {
+    background: transparent; color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+  .countdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+  .cd-box {
+    padding: 12px 6px; border-radius: 16px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .cd-num { font-family: 'Cinzel', serif; font-size: 24px; font-weight: 700; color: var(--accent); margin: 0; }
+  .cd-lbl { font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin: 3px 0 0; }
+  .timeline { text-align: left; margin-top: 14px; border-left: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); padding-left: 18px; }
+  .tl-item { position: relative; padding-bottom: 16px; }
+  .tl-item:last-child { padding-bottom: 0; }
+  .tl-dot { position: absolute; left: -23px; top: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .tl-time { font-size: 10px; font-weight: 700; letter-spacing: 0.2em; color: var(--accent); text-transform: uppercase; margin: 0; }
+  .tl-title { font-size: 14px; font-weight: 600; margin: 3px 0; color: var(--text); }
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+  .gallery img { width: 100%; height: 155px; object-fit: cover; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+  .input {
+    width: 100%; padding: 12px 14px; border-radius: 12px; margin-bottom: 10px;
+    background: rgba(128,128,128,0.08); color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    font-family: inherit; font-size: 13px; outline: none;
+  }
+  .qr-wrap { background: #ffffff; padding: 14px; border-radius: 18px; display: inline-block; margin: 12px 0; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+  .floating-tools { position: fixed; top: 14px; right: 14px; z-index: 60; display: flex; gap: 8px; }
+  .pill {
+    padding: 8px 13px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: var(--bg2); color: var(--accent); cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  footer { text-align: center; font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted); opacity: 0.65; margin-top: 26px; }
 </style>
 </head>
 <body>
-  <main class="wrap">
-    <section class="hero">
-      <p class="tag">${tipo}</p>
-      <h1>${titulo}</h1>
-      <p class="meta">📅 ${fecha}</p>
-      <p class="meta">📍 ${lugar}</p>
-      <a class="btn" href="https://wa.me/${esc(d.whatsapp || window.WHATSAPP_NUMBER).replace(/\D/g, '')}?text=${encodeURIComponent('¡Confirmo mi asistencia a ' + (d.festejado || d.tipo) + '!')}" target="_blank">Confirmar Asistencia</a>
-    </section>
-    ${seccionesHtml}
-    ${qrBlock}
-    <footer>Creado con INVIPREMIUM</footer>
-  </main>
+  <!-- =========================================================
+       TABLERO DE EDICIÓN RÁPIDA (AJUSTA AQUÍ LOS DATOS DEL CLIENTE)
+       ========================================================= -->
+  <script>
+    var EVENT_CONFIG = ${safeConfigJson};
+  ${'</' + 'script>'}
+
+  <!-- Controles flotantes (Música / Idioma) -->
+  <div class="floating-tools" id="floating-tools"></div>
+
+  <!-- Portada de apertura -->
+  <div id="cover">
+    <div class="cover-box">
+      <p class="tag" id="cov-type"></p>
+      <h1 id="cov-title"></h1>
+      <div class="divider"></div>
+      <p class="muted" id="cov-guest"></p>
+      <p class="muted" id="cov-date" style="margin-bottom:24px;"></p>
+      <button class="btn" id="open-btn">Abrir Invitación</button>
+    </div>
+  </div>
+
+  <!-- Audio opcional -->
+  <audio id="bg-audio" loop></audio>
+
+  <!-- Contenido principal -->
+  <main class="wrap" id="app-root"></main>
+
+  <script>
+    (function () {
+      var C = window.EVENT_CONFIG;
+      var lang = 'es';
+      var params = new URLSearchParams(window.location.search);
+      var guestName = params.get('invitado') || 'Invitado Especial';
+      var guestMesa = params.get('mesa') || 'Por asignar';
+      var guestPases = params.get('pases') || '2';
+
+      function h(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      var dict = {
+        es: {
+          open: 'Abrir Invitación',
+          countdown: 'Faltan',
+          days: 'Días', hrs: 'Hrs', min: 'Min', sec: 'Seg',
+          parents: 'Con la bendición de nuestros seres queridos',
+          itinerary: 'Itinerario',
+          location: 'Ubicación',
+          dress: 'Código de Vestimenta',
+          gifts: 'Mesa de Regalos',
+          gallery: 'Galería',
+          notes: 'Avisos Importantes',
+          qrTitle: 'Pase de Acceso QR',
+          qrHint: 'Presenta este código en recepción para acceso inmediato.',
+          albumTitle: 'Álbum de Fotos QR',
+          albumBtn: 'Subir mis fotos del evento',
+          rsvpTitle: 'Confirma tu Asistencia',
+          rsvpBtn: 'Confirmar por WhatsApp',
+          rsvpOk: '¡Gracias! Tu confirmación quedó registrada.'
+        },
+        en: {
+          open: 'Open Invitation',
+          countdown: 'Countdown',
+          days: 'Days', hrs: 'Hrs', min: 'Min', sec: 'Sec',
+          parents: 'Together with our loved ones',
+          itinerary: 'Schedule',
+          location: 'Venue & Directions',
+          dress: 'Dress Code',
+          gifts: 'Gift Registry',
+          gallery: 'Photo Gallery',
+          notes: 'Important Notes',
+          qrTitle: 'QR Access Pass',
+          qrHint: 'Show this QR code at the entrance for instant check-in.',
+          albumTitle: 'Shared QR Photo Album',
+          albumBtn: 'Upload Event Photos',
+          rsvpTitle: 'RSVP',
+          rsvpBtn: 'Confirm via WhatsApp',
+          rsvpOk: 'Thank you! Your RSVP has been recorded.'
+        }
+      };
+
+      function t(key) { return (dict[lang] && dict[lang][key]) || dict.es[key]; }
+
+      function parseSpanishDate(str) {
+        if (!str) return new Date(Date.now() + 45 * 86400000);
+        var meses = { ene:0, feb:1, mar:2, abr:3, may:4, jun:5, jul:6, ago:7, sep:8, oct:9, nov:10, dic:11 };
+        var clean = String(str).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+        var m = clean.match(/(\\d{1,2})\\s*(?:de\\s*)?([a-z]{3,})[\\s,·.-]*(?:de\\s*)?(\\d{4})?/);
+        if (m) {
+          var dia = parseInt(m[1], 10);
+          var mes = meses[m[2].slice(0, 3)];
+          if (mes === undefined) mes = 0;
+          var anio = m[3] ? parseInt(m[3], 10) : (new Date().getFullYear() + 1);
+          return new Date(anio, mes, dia, 18, 0, 0);
+        }
+        var d = new Date(str);
+        return isNaN(d.getTime()) ? new Date(Date.now() + 45 * 86400000) : d;
+      }
+
+      function hasSec(name) {
+        return (C.secciones || []).indexOf(name) !== -1;
+      }
+
+      document.getElementById('cov-type').textContent = C.tipo;
+      document.getElementById('cov-title').textContent = C.titulo;
+      document.getElementById('cov-guest').textContent = params.get('invitado') ? ('Pase especial para: ' + guestName) : C.subtitulo;
+      document.getElementById('cov-date').textContent = C.fechaTexto;
+
+      var audio = document.getElementById('bg-audio');
+      var playing = false;
+      if (C.musicaActiva && C.musicaAudioUrl) {
+        audio.src = C.musicaAudioUrl;
+      }
+
+      function renderTools() {
+        var box = document.getElementById('floating-tools');
+        box.innerHTML = '';
+        if (C.musicaActiva) {
+          var mBtn = document.createElement('button');
+          mBtn.className = 'pill';
+          mBtn.textContent = playing ? '⏸ Música' : '♪ Música';
+          mBtn.onclick = function () {
+            if (!C.musicaAudioUrl) {
+              alert('Audio configurado: ' + C.musicaNombre + ' (agrega musicaAudioUrl en EVENT_CONFIG para reproducir).');
+              return;
+            }
+            if (playing) { audio.pause(); playing = false; }
+            else { audio.play().catch(function(){}); playing = true; }
+            renderTools();
+          };
+          box.appendChild(mBtn);
+        }
+        if (C.bilingue) {
+          var lBtn = document.createElement('button');
+          lBtn.className = 'pill';
+          lBtn.textContent = lang === 'es' ? 'EN' : 'ES';
+          lBtn.onclick = function () {
+            lang = lang === 'es' ? 'en' : 'es';
+            renderAll();
+            renderTools();
+          };
+          box.appendChild(lBtn);
+        }
+      }
+
+      document.getElementById('open-btn').onclick = function () {
+        document.getElementById('cover').classList.add('hidden');
+        if (C.musicaActiva && C.musicaAudioUrl) {
+          audio.play().then(function () { playing = true; renderTools(); }).catch(function () {});
+        }
+      };
+
+      function renderAll() {
+        document.getElementById('open-btn').textContent = t('open');
+        var root = document.getElementById('app-root');
+        var html = [];
+
+        html.push(
+          '<section class="card show">' +
+            '<p class="tag">' + h(C.tipo) + '</p>' +
+            '<h1>' + h(C.titulo) + '</h1>' +
+            '<p class="muted">' + h(C.subtitulo) + '</p>' +
+            '<div class="divider"></div>' +
+            '<p style="font-weight:600;font-size:14px;margin:6px 0;">📅 ' + h(C.fechaTexto) + ' · ' + h(C.horaEvento) + '</p>' +
+            '<p class="muted">📍 ' + h(C.lugar) + '</p>' +
+            '<div class="btn-row"><a class="btn" href="#rsvp">' + t('rsvpTitle') + '</a></div>' +
+          '</section>'
+        );
+
+        if (hasSec('Cuenta regresiva')) {
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">' + t('countdown') + '</p>' +
+              '<div class="countdown">' +
+                '<div class="cd-box"><p class="cd-num" id="cd-d">--</p><p class="cd-lbl">' + t('days') + '</p></div>' +
+                '<div class="cd-box"><p class="cd-num" id="cd-h">--</p><p class="cd-lbl">' + t('hrs') + '</p></div>' +
+                '<div class="cd-box"><p class="cd-num" id="cd-m">--</p><p class="cd-lbl">' + t('min') + '</p></div>' +
+                '<div class="cd-box"><p class="cd-num" id="cd-s">--</p><p class="cd-lbl">' + t('sec') + '</p></div>' +
+              '</div>' +
+            '</section>'
+          );
+        }
+
+        if (hasSec('Padres y Padrinos')) {
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">' + t('parents') + '</p>' +
+              '<h2>Padres &amp; Padrinos</h2>' +
+              '<p class="muted"><strong>Padres:</strong><br>' + (C.padres || []).map(h).join(' &amp; ') + '</p>' +
+              '<div class="divider"></div>' +
+              '<p class="muted"><strong>Padrinos:</strong><br>' + (C.padrinos || []).map(h).join(' &amp; ') + '</p>' +
+            '</section>'
+          );
+        }
+
+        if (hasSec('Itinerario')) {
+          var items = (C.itinerario || []).map(function (it) {
+            return '<div class="tl-item"><span class="tl-dot"></span><p class="tl-time">' + h(it.hora) + '</p><p class="tl-title">' + h(it.titulo) + '</p><p class="muted">' + h(it.desc) + '</p></div>';
+          }).join('');
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">Programa</p>' +
+              '<h2>' + t('itinerary') + '</h2>' +
+              '<div class="timeline">' + items + '</div>' +
+            '</section>'
+          );
+        }
+
+        if (hasSec('Google Maps / Waze')) {
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">Cómo llegar</p>' +
+              '<h2>' + t('location') + '</h2>' +
+              '<p style="font-weight:600;font-size:15px;margin:4px 0;">' + h(C.lugar) + '</p>' +
+              '<p class="muted">' + h(C.direccion) + '</p>' +
+              '<div class="btn-row">' +
+                '<a class="btn" href="' + h(C.mapsUrl) + '" target="_blank">Google Maps</a>' +
+                '<a class="btn btn-outline" href="' + h(C.wazeUrl) + '" target="_blank">Abrir Waze</a>' +
+              '</div>' +
+            '</section>'
+          );
+        }
+
+        if (hasSec('Dress Code')) {
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">Etiqueta</p>' +
+              '<h2>' + t('dress') + '</h2>' +
+              '<p style="font-size:17px;font-weight:600;color:var(--accent);margin:6px 0;">' + h(C.dressCode) + '</p>' +
+              '<p class="muted">' + h(C.dressCodeNota) + '</p>' +
+            '</section>'
+          );
+        }
+
+        if (hasSec('Mesa de regalos')) {
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">Detalles</p>' +
+              '<h2>' + t('gifts') + '</h2>' +
+              '<p class="muted">' + h(C.mesaRegalos.sobresTexto) + '</p>' +
+              '<div class="divider"></div>' +
+              '<p class="muted"><strong>' + h(C.mesaRegalos.tienda) + '</strong> · Evento #' + h(C.mesaRegalos.numeroEvento) + '</p>' +
+            '</section>'
+          );
+        }
+
+        if (hasSec('Galería de fotos') && (C.galeria || []).length) {
+          var imgs = C.galeria.map(function (url) {
+            return '<img src="' + h(url) + '" alt="Foto del evento" loading="lazy">';
+          }).join('');
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">Momentos</p>' +
+              '<h2>' + t('gallery') + '</h2>' +
+              '<div class="gallery">' + imgs + '</div>' +
+            '</section>'
+          );
+        }
+
+        if (hasSec('Avisos / No niños')) {
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">Nota</p>' +
+              '<h2>' + t('notes') + '</h2>' +
+              '<p class="muted">' + h(C.avisoTexto) + '</p>' +
+            '</section>'
+          );
+        }
+
+        if (C.tieneQr) {
+          var qrPayload = 'INVIPREMIUM|' + C.slug + '|' + guestName + '|Mesa:' + guestMesa + '|Pases:' + guestPases;
+          var qrImgUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(qrPayload);
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">Acceso Personal</p>' +
+              '<h2>' + t('qrTitle') + '</h2>' +
+              '<p style="font-size:18px;font-weight:700;margin:6px 0;">' + h(guestName) + '</p>' +
+              '<p class="tag" style="margin-bottom:6px;">Mesa ' + h(guestMesa) + ' · ' + h(guestPases) + ' Pases</p>' +
+              '<div class="qr-wrap"><img src="' + qrImgUrl + '" width="160" height="160" alt="Código QR" style="display:block;"></div>' +
+              '<p class="muted">' + t('qrHint') + '</p>' +
+            '</section>'
+          );
+        }
+
+        if (C.tieneAlbumQr) {
+          html.push(
+            '<section class="card">' +
+              '<p class="tag">Recuerdos Compartidos</p>' +
+              '<h2>' + t('albumTitle') + '</h2>' +
+              '<p class="muted">Comparte tus mejores fotos y videos del evento en nuestro álbum digital.</p>' +
+              '<div class="btn-row">' +
+                '<a class="btn btn-outline" href="' + h(C.albumUrl || '#rsvp') + '" target="_blank">' + t('albumBtn') + '</a>' +
+              '</div>' +
+            '</section>'
+          );
+        }
+
+        html.push(
+          '<section class="card" id="rsvp">' +
+            '<p class="tag">Asistencia</p>' +
+            '<h2>' + t('rsvpTitle') + '</h2>' +
+            '<form id="rsvp-form" style="margin-top:14px;">' +
+              '<input class="input" id="rsvp-name" required placeholder="Tu nombre o familia" value="' + (params.get('invitado') ? h(guestName) : '') + '">' +
+              '<input class="input" id="rsvp-qty" type="number" min="1" max="15" value="' + (parseInt(guestPases, 10) || 2) + '" placeholder="Número de asistentes">' +
+              '<input class="input" id="rsvp-msg" placeholder="Mensaje o felicitación (opcional)">' +
+              '<button class="btn" type="submit" style="width:100%;margin-top:6px;">' + t('rsvpBtn') + '</button>' +
+              '<p id="rsvp-status" class="muted" style="margin-top:10px;display:none;"></p>' +
+            '</form>' +
+          '</section>'
+        );
+
+        html.push('<footer>Creado con INVIPREMIUM</footer>');
+        root.innerHTML = html.join('');
+
+        var obs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) { if (e.isIntersecting) e.target.classList.add('show'); });
+        }, { threshold: 0.1 });
+        document.querySelectorAll('.card').forEach(function (el) { obs.observe(el); });
+
+        var form = document.getElementById('rsvp-form');
+        form.onsubmit = function (ev) {
+          ev.preventDefault();
+          var n = document.getElementById('rsvp-name').value.trim();
+          var q = document.getElementById('rsvp-qty').value;
+          var m = document.getElementById('rsvp-msg').value.trim();
+          if (C.sheetsWebhookUrl) {
+            fetch(C.sheetsWebhookUrl, {
+              method: 'POST', mode: 'no-cors',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ evento: C.titulo, nombre: n, asistentes: q, mesa: guestMesa, mensaje: m })
+            }).catch(function(){});
+          }
+          var st = document.getElementById('rsvp-status');
+          st.textContent = t('rsvpOk');
+          st.style.display = 'block';
+          var waText = '¡Hola! Confirmo asistencia a ' + C.titulo + ':\\n• Nombre: ' + n + '\\n• Asistentes: ' + q + (m ? '\\n• Mensaje: ' + m : '');
+          window.open('https://wa.me/' + C.whatsappConfirmacion + '?text=' + encodeURIComponent(waText), '_blank');
+        };
+      }
+
+      var targetDate = parseSpanishDate(C.fechaTexto);
+      function tick() {
+        var diff = Math.max(0, targetDate.getTime() - Date.now());
+        var dEl = document.getElementById('cd-d');
+        if (!dEl) return;
+        dEl.textContent = String(Math.floor(diff / 86400000)).padStart(2, '0');
+        document.getElementById('cd-h').textContent = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
+        document.getElementById('cd-m').textContent = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+        document.getElementById('cd-s').textContent = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+      }
+
+      renderAll();
+      renderTools();
+      tick();
+      setInterval(tick, 1000);
+    })();
+  ${'</' + 'script>'}
 </body>
 </html>`;
         };
@@ -149,7 +643,7 @@
             const generatedHtml = window.generarHtmlCliente(data);
             const slug = (data.festejado || data.nombre || 'evento')
                 .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-                .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+                .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'evento';
 
             try {
                 await authReady;
@@ -176,7 +670,7 @@
                     extrasTech: data.extrasTech,
                     detalles: data.detalles,
                     generatedHtml: generatedHtml,
-                    origen: 'creador-en-vivo-v3',
+                    origen: 'creador-en-vivo-v4',
                     estado: 'nueva',
                     createdAt: serverTimestamp()
                 });
@@ -216,7 +710,6 @@
             backdrop-filter: blur(14px);
         }
 
-        /* Celular del Creador en Vivo */
         .phone-frame {
             border: 9px solid #18181b;
             border-radius: 2.75rem;
@@ -229,7 +722,6 @@
             width: 90px; height: 20px; background: #09090b; border-radius: 9999px; z-index: 40;
         }
 
-        /* Estrellas animadas para Constelaciones y Princesas */
         .starfield {
             background-image:
                 radial-gradient(2px 2px at 18% 22%, rgba(255,255,255,0.9), transparent),
@@ -257,7 +749,7 @@
 
         .qr-svg {
             width: 112px; height: 112px;
-            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="%23ffffff"/><rect x="8" y="8" width="24" height="24" fill="%2309090b"/><rect x="13" y="13" width="14" height="14" fill="%23ffffff"/><rect x="17" y="17" width="6" height="6" fill="%23090b"/><rect x="68" y="8" width="24" height="24" fill="%2309090b"/><rect x="73" y="13" width="14" height="14" fill="%23ffffff"/><rect x="77" y="17" width="6" height="6" fill="%2309090b"/><rect x="8" y="68" width="24" height="24" fill="%2309090b"/><rect x="13" y="73" width="14" height="14" fill="%23ffffff"/><rect x="17" y="77" width="6" height="6" fill="%2309090b"/><rect x="40" y="12" width="10" height="10" fill="%2309090b"/><rect x="52" y="24" width="10" height="10" fill="%2309090b"/><rect x="12" y="42" width="14" height="10" fill="%2309090b"/><rect x="42" y="42" width="16" height="16" fill="%2309090b"/><rect x="68" y="42" width="12" height="10" fill="%2309090b"/><rect x="42" y="68" width="12" height="12" fill="%2309090b"/><rect x="64" y="68" width="20" height="12" fill="%2309090b"/><rect x="44" y="84" width="18" height="8" fill="%2309090b"/></svg>');
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="%23ffffff"/><rect x="8" y="8" width="24" height="24" fill="%2309090b"/><rect x="13" y="13" width="14" height="14" fill="%23ffffff"/><rect x="17" y="17" width="6" height="6" fill="%2309090b"/><rect x="68" y="8" width="24" height="24" fill="%2309090b"/><rect x="73" y="13" width="14" height="14" fill="%23ffffff"/><rect x="77" y="17" width="6" height="6" fill="%2309090b"/><rect x="8" y="68" width="24" height="24" fill="%2309090b"/><rect x="13" y="73" width="14" height="14" fill="%23ffffff"/><rect x="17" y="77" width="6" height="6" fill="%2309090b"/><rect x="40" y="12" width="10" height="10" fill="%2309090b"/><rect x="52" y="24" width="10" height="10" fill="%2309090b"/><rect x="12" y="42" width="14" height="10" fill="%2309090b"/><rect x="42" y="42" width="16" height="16" fill="%2309090b"/><rect x="68" y="42" width="12" height="10" fill="%2309090b"/><rect x="42" y="68" width="12" height="12" fill="%2309090b"/><rect x="64" y="68" width="20" height="12" fill="%2309090b"/><rect x="44" y="84" width="18" height="8" fill="%2309090b"/></svg>');
             background-size: cover; border-radius: 0.65rem;
         }
         .fade-in { animation: fadeIn 0.28s ease-out forwards; }
@@ -316,7 +808,7 @@
 
             <div class="grid lg:grid-cols-12 gap-10 items-start">
 
-                <!-- COLUMNA IZQUIERDA (EN MÓVIL SALE ARRIBA): CELULAR CON VISTA PREVIA VIVA -->
+                <!-- COLUMNA IZQUIERDA: CELULAR CON VISTA PREVIA VIVA -->
                 <div class="lg:col-span-5 flex flex-col items-center lg:sticky lg:top-24">
                     <div class="flex items-center gap-2 mb-4">
                         <button type="button" @click="previewMode = 'invitacion'; scanState = 'idle'"
@@ -342,7 +834,7 @@
                                   :style="'color:' + currentTheme().text">VISTA PREVIA · INVIPREMIUM</span>
                         </div>
 
-                        <!-- Fondo de estrellas para Constelaciones / Princesas -->
+                        <!-- Fondo de estrellas -->
                         <div x-show="currentTheme().stars" class="starfield absolute inset-0 z-0 pointer-events-none"></div>
 
                         <!-- Escáner Verde: ACCESO AUTORIZADO -->
@@ -370,14 +862,12 @@
                         <!-- MODO 1: INVITACIÓN EN VIVO -->
                         <div x-show="previewMode === 'invitacion'" class="relative z-10 h-full overflow-y-auto pt-12 pb-6 px-5 flex flex-col justify-between text-center">
                             <div>
-                                <!-- Badge música -->
                                 <div x-show="form.musica === 'Sí'" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] uppercase tracking-widest mb-4"
                                      :style="'background:' + currentTheme().card + '; border:1px solid ' + currentTheme().accent + '44; color:' + currentTheme().accent">
                                     <span>♪</span>
                                     <span x-text="form.cancion ? form.cancion.slice(0,20) : 'Música activa'"></span>
                                 </div>
 
-                                <!-- Ícono temático sutil -->
                                 <div class="text-2xl mb-1" x-text="currentTheme().icon"></div>
 
                                 <p class="text-[9px] uppercase tracking-[0.38em] font-bold mb-2"
@@ -398,7 +888,6 @@
                                     <p class="text-[10px] opacity-80 mt-1" x-text="'📍 ' + (form.ciudad || 'CDMX / Estado de México')"></p>
                                 </div>
 
-                                <!-- Mini cuenta regresiva -->
                                 <div x-show="form.secciones.includes('Cuenta regresiva')" class="grid grid-cols-4 gap-1.5 my-3">
                                     <template x-for="u in [{n:'45',l:'Días'},{n:'12',l:'Hrs'},{n:'30',l:'Min'},{n:'18',l:'Seg'}]">
                                         <div class="rounded-xl py-2" :style="'background:' + currentTheme().card + '; border:1px solid ' + currentTheme().accent + '28'">
@@ -408,7 +897,6 @@
                                     </template>
                                 </div>
 
-                                <!-- Chips de secciones activas -->
                                 <div class="flex flex-wrap justify-center gap-1.5 mt-3">
                                     <template x-for="sec in form.secciones.slice(0, 5)">
                                         <span class="text-[9px] px-2.5 py-1 rounded-full"
@@ -450,7 +938,7 @@
                         </div>
                     </div>
 
-                    <!-- Mini Ticket de Precio en Vivo debajo del celular -->
+                    <!-- Mini Ticket de Precio en Vivo -->
                     <div class="w-full max-w-[325px] mt-4 glass-card rounded-2xl p-4 flex items-center justify-between">
                         <div>
                             <p class="text-[10px] uppercase tracking-widest text-zinc-400" x-text="planMeta().label"></p>
@@ -530,7 +1018,7 @@
                             </div>
                             <div>
                                 <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">Fecha de tu evento</label>
-                                <input type="text" x-model="form.fecha" placeholder="Ej. 24 de Julio · 2027"
+                                <input type="text" x-model="form.fecha" placeholder="Ej. 24 de Julio 2027"
                                     class="w-full bg-[#0c0c10] border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-600 focus:border-[#d4af37] focus:outline-none">
                             </div>
                         </div>
@@ -559,7 +1047,7 @@
                         </div>
                     </div>
 
-                    <!-- PASO 2: TEMÁTICAS VISUALES (CONSTELACIONES, PRINCESAS, ETC.) -->
+                    <!-- PASO 2: TEMÁTICAS VISUALES -->
                     <div x-show="!submitted && step === 2" style="display:none;" class="space-y-5 fade-in">
                         <div>
                             <h2 class="font-serif-elegant text-lg text-white font-semibold">Paso 2 · Elige el universo visual y música</h2>
@@ -583,14 +1071,12 @@
                             </template>
                         </div>
 
-                        <!-- Campo libre si eligen Idea Personalizada -->
                         <div x-show="form.temaId === 'personalizada'" class="fade-in">
                             <label class="block text-[11px] uppercase tracking-widest text-[#ebd07f] mb-1.5">Describe tu temática soñada (la diseñamos a medida)</label>
                             <input type="text" x-model="form.ideaCustom" placeholder="Ej. Mariposas neón, París de noche, Casino Royale, Superhéroes..."
                                 class="w-full bg-[#0c0c10] border border-[#d4af37]/50 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none">
                         </div>
 
-                        <!-- Secciones -->
                         <div>
                             <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-2">Secciones de tu invitación</label>
                             <div class="flex flex-wrap gap-1.5">
@@ -605,7 +1091,6 @@
                             </div>
                         </div>
 
-                        <!-- Música -->
                         <div class="grid sm:grid-cols-2 gap-3 items-end">
                             <div>
                                 <label class="block text-[11px] uppercase tracking-widest text-zinc-400 mb-1.5">¿Música al abrir?</label>
